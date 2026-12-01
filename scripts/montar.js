@@ -68,6 +68,8 @@ const ESQUEMA = {
     selo: texto(1, 40),
     titulo: texto(1, 100),
     texto: texto(0, 300),
+    // Nome da base (ex: "dezembro"): trocar começa uma base nova, vazia; a antiga fica guardada na Cloudflare
+    base: opcional(padrao(/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/, "só letras minúsculas, números e hífen, ex: dezembro")),
     regulamento: opcional(padrao(/^https:\/\/[^\s"'<>]{1,300}$/, "use um link completo começando com https://")),
   }),
   sub_id: padrao(/^[A-Za-z0-9]{1,100}$/, "só letras sem acento e números (exigência da Shopee)"),
@@ -289,7 +291,9 @@ function montar(cliente, { raiz = RAIZ, saida = path.join(raiz, "dist"), publica
     nome: config.cloudflare.nome_projeto,
     account_id: config.cloudflare.account_id,
     // Banco D1 do sorteio: o workflow cria (se faltar) e liga ao site como SORTEIO_DB
-    sorteio_banco: config.sorteio ? `sorteio-${config.cloudflare.nome_projeto}` : null,
+    sorteio_banco: config.sorteio
+      ? `sorteio-${config.cloudflare.nome_projeto}${config.sorteio.base ? `-${config.sorteio.base}` : ""}`
+      : null,
   };
   fs.writeFileSync(path.join(destino, "publicar.json"), JSON.stringify(dadosPublicacao, null, 2) + "\n");
   return destino;

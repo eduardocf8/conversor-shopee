@@ -211,6 +211,14 @@ test("sorteio ligado: formulário, área do dono, funções e nome do banco", ()
   assert.equal(JSON.parse(fs.readFileSync(path.join(destino, "publicar.json"))).sorteio_banco, "sorteio-fulana");
 });
 
+test("sorteio: \"base\" nova vira um banco novo; inválida é recusada", () => {
+  const { destino } = montarCom(com({ sorteio: { ...SORTEIO, base: "dezembro" }, cloudflare: { ...BASE.cloudflare, nome_projeto: "fulana" } }));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(destino, "publicar.json"))).sorteio_banco, "sorteio-fulana-dezembro");
+  for (const base of ["Dezembro", "dez embro", "-dez", "a".repeat(31), ""]) {
+    assert.throws(() => montarCom(com({ sorteio: { ...SORTEIO, base } })), ConfigInvalida, base);
+  }
+});
+
 test("sorteio: regulamento opcional e validado, textos escapados", () => {
   const { html } = montarCom(com({ sorteio: { ...SORTEIO, titulo: "<script>x</script>", regulamento: "https://exemplo.com/regras" } }));
   assert.ok(html.includes('href="https://exemplo.com/regras"'));

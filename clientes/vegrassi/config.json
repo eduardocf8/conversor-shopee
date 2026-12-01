@@ -15,9 +15,10 @@
     "faixa_texto": "#ffffff"
   },
   "sorteio": {
-    "selo": "🎁 SORTEIO DE BLACK FRIDAY",
+    "selo": "🎁 SORTEIO DEZEMBRO",
     "titulo": "Comprou pelo meu link? Participe do sorteio!",
-    "texto": "Registre o número do pedido que você fez pelo meu link na Black Friday. Cada pedido vale uma chance, e o resultado sai no meu Instagram."
+    "texto": "Registre o número do pedido que você fez pelo meu link em dezembro. Cada pedido vale uma chance, e o resultado sai no meu Instagram.",
+    "base": "dezembro"
   },
   "sub_id": "site",
   "cloudflare": {
