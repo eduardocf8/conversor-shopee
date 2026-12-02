@@ -72,6 +72,8 @@ const ESQUEMA = {
     base: opcional(padrao(/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/, "só letras minúsculas, números e hífen, ex: dezembro")),
     regulamento: opcional(padrao(/^https:\/\/[^\s"'<>]{1,300}$/, "use um link completo começando com https://")),
   }),
+  // Opcional: sorteios controlados pela dona do site num painel (/sorteio-admin), um banco por conta
+  sorteio_painel: opcional(booleano),
   sub_id: padrao(/^[A-Za-z0-9]{1,100}$/, "só letras sem acento e números (exigência da Shopee)"),
   cloudflare: {
     conta: padrao(/^(?:clientes|pessoal)$/, 'use "clientes" (conta Cloudflare dos clientes) ou "pessoal" (sua conta)'),
@@ -120,6 +122,9 @@ function lerConfig(cliente, raiz = RAIZ) {
   if ((config.titulo.match(/\n/g) || []).length > 1) {
     throw new ConfigInvalida(`"titulo" pode ter no máximo uma quebra de linha (\\n).`);
   }
+  if (config.sorteio && config.sorteio_painel) {
+    throw new ConfigInvalida(`Use "sorteio" (modo antigo) ou "sorteio_painel": true, não os dois.`);
+  }
   if (config.mostrar_faixa_cupons && !config.texto_faixa_cupons.trim()) {
     throw new ConfigInvalida(`"texto_faixa_cupons" não pode ficar vazio com a faixa ligada.`);
   }
@@ -158,6 +163,7 @@ function gerarHtml(modelo, config) {
   let html = modelo.replace(/<!--FAIXA_CUPONS-->\n?([\s\S]*?)<!--\/FAIXA_CUPONS-->\n?/, config.mostrar_faixa_cupons ? "$1" : "");
   const sorteio = config.sorteio;
   html = html.replace(/<!--SORTEIO-->\n?([\s\S]*?)<!--\/SORTEIO-->\n?/, sorteio ? "$1" : "");
+  html = html.replace(/<!--SORTEIO_PAINEL-->\n?([\s\S]*?)<!--\/SORTEIO_PAINEL-->\n?/, config.sorteio_painel ? "$1" : "");
   html = html.replace(/<!--SORTEIO_REGULAMENTO-->\n?([\s\S]*?)<!--\/SORTEIO_REGULAMENTO-->\n?/, sorteio && sorteio.regulamento ? "$1" : "");
   const valores = {
     NOME: config.nome,
@@ -206,7 +212,7 @@ function gerarWranglerWorkers(config) {
       binding: "ASSETS",
       run_worker_first: ["/api/*"],
     },
-    vars: { SUB_ID: config.sub_id },
+    vars: { SUB_ID: config.sub_id, SITE: config.cloudflare.nome_projeto },
     ratelimits: LIMITADOR,
     observability: { enabled: true },
   };
@@ -231,6 +237,15 @@ function gerarFuncoesSorteio() {
   return {
     "sorteio.js": `${cabecalho}import { tratarInscricao } from "../../../../src/sorteio.js";\n\nexport const onRequest = ({ request, env }) => tratarInscricao(request, env);\n`,
     "sorteio-admin.js": `${cabecalho}import { tratarAdmin } from "../../../../src/sorteio.js";\n\nexport const onRequest = ({ request, env }) => tratarAdmin(request, env);\n`,
+  };
+}
+
+// Funções do painel de sorteios; o SITE vai no código (separa os sorteios de cada site no banco da conta)
+function gerarFuncoesPainel(config) {
+  const cabecalho = `// Gerado por scripts/montar.js — não edite à mão.\nconst SITE = ${JSON.stringify(config.cloudflare.nome_projeto)};\n`;
+  return {
+    "sorteios.js": `${cabecalho}import { tratarSorteiosPublico } from "../../../../src/sorteios.js";\n\nexport const onRequest = ({ request, env }) => tratarSorteiosPublico(request, { ...env, SITE });\n`,
+    "sorteios-admin.js": `${cabecalho}import { tratarSorteiosAdmin } from "../../../../src/sorteios.js";\n\nexport const onRequest = ({ request, env }) => tratarSorteiosAdmin(request, { ...env, SITE });\n`,
   };
 }
 
@@ -262,6 +277,11 @@ function montar(cliente, { raiz = RAIZ, saida = path.join(raiz, "dist"), publica
   fs.copyFileSync(path.join(modelo, "app.js"), path.join(publico, "app.js"));
   fs.copyFileSync(path.join(modelo, "_headers"), path.join(publico, "_headers"));
   fs.writeFileSync(path.join(publico, "foto.jpg"), foto);
+  if (config.sorteio_painel) {
+    // Mesmo endereço do modo antigo: /sorteio-admin
+    fs.copyFileSync(path.join(modelo, "sorteios-admin.html"), path.join(publico, "sorteio-admin.html"));
+    fs.copyFileSync(path.join(modelo, "sorteios-admin.js"), path.join(publico, "sorteios-admin.js"));
+  }
   if (config.sorteio) {
     fs.copyFileSync(path.join(modelo, "sorteio-admin.html"), path.join(publico, "sorteio-admin.html"));
     fs.copyFileSync(path.join(modelo, "sorteio-admin.js"), path.join(publico, "sorteio-admin.js"));
@@ -277,6 +297,11 @@ function montar(cliente, { raiz = RAIZ, saida = path.join(raiz, "dist"), publica
     fs.writeFileSync(path.join(destino, "wrangler.jsonc"), gerarWranglerPages(config));
     fs.mkdirSync(path.join(destino, "functions", "api"), { recursive: true });
     fs.writeFileSync(path.join(destino, "functions", "api", "converter.js"), gerarFuncaoPages(config));
+    if (config.sorteio_painel) {
+      for (const [arquivo, codigo] of Object.entries(gerarFuncoesPainel(config))) {
+        fs.writeFileSync(path.join(destino, "functions", "api", arquivo), codigo);
+      }
+    }
     if (config.sorteio) {
       for (const [arquivo, codigo] of Object.entries(gerarFuncoesSorteio())) {
         fs.writeFileSync(path.join(destino, "functions", "api", arquivo), codigo);
@@ -294,6 +319,8 @@ function montar(cliente, { raiz = RAIZ, saida = path.join(raiz, "dist"), publica
     sorteio_banco: config.sorteio
       ? `sorteio-${config.cloudflare.nome_projeto}${config.sorteio.base ? `-${config.sorteio.base}` : ""}`
       : null,
+    // Painel de sorteios: um banco por conta Cloudflare, ligado como SORTEIOS_DB
+    sorteios_banco: config.sorteio_painel ? "sorteios" : null,
   };
   fs.writeFileSync(path.join(destino, "publicar.json"), JSON.stringify(dadosPublicacao, null, 2) + "\n");
   return destino;

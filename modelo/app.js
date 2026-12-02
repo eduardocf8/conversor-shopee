@@ -146,7 +146,8 @@ if (sorteioForm) {
     botaoSorteio.disabled = true;
     botaoSorteio.textContent = "Enviando...";
     try {
-      const resp = await fetch("/api/sorteio", {
+      // Modo painel usa /api/sorteios; o modo antigo (sem o atributo) continua em /api/sorteio
+      const resp = await fetch(sorteioForm.dataset.endpoint || "/api/sorteio", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -174,4 +175,40 @@ if (sorteioForm) {
     botaoSorteio.disabled = false;
     botaoSorteio.textContent = textoOriginal;
   });
+}
+
+// ===== Sorteio no modo painel: o que aparece vem do painel da dona (/api/sorteios) =====
+const sorteioPainel = document.getElementById("sorteioPainel");
+if (sorteioPainel) {
+  const dataHora = (iso) => {
+    const d = new Date(iso);
+    const dia = d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+    const hora = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    return `${dia} às ${hora}`;
+  };
+  const textos = {
+    aberto: (s) => ["Comprou pelo meu link? Participe do sorteio!", `Registre o número do seu pedido até ${dataHora(s.fim)}. Cada pedido vale uma chance, e o resultado sai no meu Instagram.`],
+    agendado: (s) => ["Comprou pelo meu link? Participe do sorteio!", `As inscrições abrem em ${dataHora(s.inicio)}. Depois da sua compra, volte aqui para registrar o pedido.`],
+    pausado: () => ["Inscrições pausadas", "As inscrições voltam em breve. Fique de olho no meu Instagram."],
+    encerrado: () => ["Inscrições encerradas", "O resultado sai no meu Instagram. Fique de olho!"],
+  };
+
+  fetch("/api/sorteios")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((s) => {
+      if (!s || !textos[s.estado]) return; // nenhum sorteio: o quadro fica escondido
+      const [titulo, texto] = textos[s.estado](s);
+      document.getElementById("spSelo").textContent = `🎁 ${String(s.nome).toUpperCase()}`;
+      document.getElementById("spTitulo").textContent = titulo;
+      document.getElementById("spTexto").textContent = texto;
+      document.getElementById("spPremio").textContent = s.premio && s.estado !== "encerrado" ? `Prêmio: ${s.premio}` : "";
+      const regulamento = document.getElementById("spRegulamento");
+      if (s.regulamento && /^https:\/\//.test(s.regulamento)) {
+        regulamento.href = s.regulamento;
+        regulamento.classList.remove("escondido");
+      }
+      if (s.estado === "aberto") document.getElementById("sorteioForm").classList.remove("escondido");
+      sorteioPainel.classList.remove("escondido");
+    })
+    .catch(() => {});
 }
