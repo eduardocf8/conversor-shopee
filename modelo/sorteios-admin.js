@@ -1,20 +1,10 @@
-// Painel de sorteios: confere a senha no servidor a cada ação (nada fica guardado no navegador)
-const $ = (id) => document.getElementById(id);
-const campoSenha = $("senha");
+// Aba Sorteios do painel do site ($, campoSenha, aviso e abasPainel vêm do painel.js)
 let sorteios = [];
 let editandoId = null;
 
 const ROTULOS = { aberto: "● INSCRIÇÕES ABERTAS", agendado: "AGENDADO", pausado: "PAUSADO", encerrado: "ENCERRADO", apagado: "DADOS APAGADOS" };
 
 const qtd = (n) => `${n} ${n === 1 ? "inscrição" : "inscrições"}`;
-
-function aviso(texto, tipo) {
-  const msg = $("msg");
-  msg.textContent = texto;
-  msg.className = `msg mostrar ${tipo}`;
-  msg.scrollIntoView({ block: "nearest" });
-}
-const limparAviso = () => ($("msg").className = "msg");
 
 const dataCurta = (iso) =>
   new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -206,19 +196,7 @@ async function carregar() {
   desenharAnteriores(sorteios.filter((s) => s !== daVez));
 }
 
-$("entrar").addEventListener("click", async () => {
-  limparAviso();
-  try {
-    await carregar();
-    $("login").classList.add("escondido");
-    $("painel").classList.remove("escondido");
-  } catch (e) {
-    aviso(e.message, "erro");
-  }
-});
-campoSenha.addEventListener("keypress", (e) => {
-  if (e.key === "Enter") $("entrar").click();
-});
+abasPainel.push({ nome: "sorteios", carregar });
 
 $("salvar").addEventListener("click", async () => {
   const dados = {

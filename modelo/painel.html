@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Painel do site</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; color: #1f2937; padding: 20px; display: flex; justify-content: center; min-height: 100vh; }
+  .wrap { width: 100%; max-width: 460px; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .sub { font-size: 13px; color: #6b7280; margin-bottom: 16px; line-height: 1.4; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 8px 24px rgba(0,0,0,.06); margin-bottom: 16px; }
+  .card h2 { font-size: 16px; margin-bottom: 10px; }
+  .etq { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 99px; margin-bottom: 8px; }
+  .e-aberto { background: #dcfce7; color: #166534; } .e-agendado { background: #dbeafe; color: #1e40af; }
+  .e-pausado { background: #fef3c7; color: #92400e; } .e-encerrado { background: #e5e7eb; color: #374151; }
+  .linha { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 6px 0; border-bottom: 1px solid #f1f1f1; }
+  .linha span:first-child { color: #6b7280; } .linha span:last-child { text-align: right; }
+  .grande { font-size: 28px; font-weight: 800; margin: 6px 0 2px; }
+  .btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  button { flex: 1; padding: 11px; font-size: 14px; font-weight: 700; border-radius: 10px; border: none; cursor: pointer; background: #111827; color: #fff; min-width: 120px; }
+  button:disabled { opacity: .6; cursor: not-allowed; }
+  .sec { background: #fff; color: #111827; border: 2px solid #e5e7eb; }
+  .perigo { background: #fff; color: #b91c1c; border: 2px solid #fecaca; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+  input { width: 100%; padding: 11px 12px; font-size: 14px; border: 2px solid #e5e7eb; border-radius: 10px; outline: none; background: #fff; }
+  input:focus { border-color: #111827; }
+  .duas { display: flex; gap: 10px; } .duas > div { flex: 1; min-width: 0; }
+  .ajuda { font-size: 12px; color: #6b7280; margin-top: 5px; line-height: 1.4; }
+  .ant { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #f1f1f1; font-size: 14px; }
+  .ant small { display: block; color: #6b7280; font-size: 12px; margin-top: 2px; }
+  .ant .btns { margin: 0; flex-wrap: nowrap; }
+  .mini { font-size: 12px; padding: 7px 10px; flex: none; min-width: 0; border-radius: 8px; }
+  .msg { margin: 0 0 14px; font-size: 14px; display: none; padding: 10px 12px; border-radius: 10px; }
+  .msg.mostrar { display: block; } .msg.erro { background: #fee2e2; color: #991b1b; } .msg.ok { background: #dcfce7; color: #166534; }
+  .escondido { display: none; }
+  .vazio { font-size: 14px; color: #6b7280; }
+  .wrap { width: 100%; max-width: 460px; }
+  .abas { display: flex; background: #e5e7eb; border-radius: 12px; padding: 4px; margin-bottom: 16px; gap: 4px; }
+  .abas button { flex: 1; min-width: 0; background: transparent; color: #6b7280; padding: 9px; border-radius: 9px; }
+  .abas button.ativa { background: #fff; color: #111827; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+<!--ABA_APARENCIA-->
+  @font-face { font-family: "Fredoka"; src: url("fontes/painel/fredoka-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Poppins"; src: url("fontes/painel/poppins-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Montserrat"; src: url("fontes/painel/montserrat-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Nunito"; src: url("fontes/painel/nunito-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Quicksand"; src: url("fontes/painel/quicksand-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Playfair Display"; src: url("fontes/painel/playfair-display-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Lora"; src: url("fontes/painel/lora-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @media (min-width: 900px) { body[data-aba="aparencia"] .wrap { max-width: 980px; } }
+  .grade { display: block; }
+  .previa-tit { font-size: 12px; font-weight: 700; color: #6b7280; letter-spacing: .04em; margin-bottom: 8px; }
+  .previa-lado { display: none; }
+  .site { border-radius: 16px; padding: 14px; }
+  .site .cx { border-radius: 16px; padding: 18px 16px; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.06); }
+  .site canvas { display: block; width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 10px; border: 3px solid; }
+  .site h3 { font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+  .site p { font-size: 12px; color: #6b7280; margin: 4px 0 12px; overflow-wrap: anywhere; }
+  .site .faixa { font-size: 11px; font-weight: 700; padding: 7px; border-radius: 8px; margin-bottom: 10px; }
+  .site .campo { border: 2px solid #e5e7eb; background: #fff; border-radius: 10px; padding: 10px; font-size: 12px; color: #9ca3af; text-align: left; margin-bottom: 8px; }
+  .site .bt { color: #fff; border-radius: 10px; padding: 11px; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+  .recorte { display: flex; justify-content: center; margin-top: 10px; }
+  #recorte { width: 240px; height: 240px; border-radius: 14px; background: #111; cursor: grab; touch-action: none; }
+  #recorte:active { cursor: grabbing; }
+  .zoom { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .zb { width: 40px; height: 40px; padding: 0; font-size: 20px; line-height: 1; flex: none; min-width: 0; }
+  .zoom input[type=range] { flex: 1; padding: 0; border: none; accent-color: #111827; height: 28px; }
+  .zoomleg { display: flex; justify-content: space-between; font-size: 11px; color: #6b7280; margin: 0 50px; }
+  .botao { flex: 1; display: block; text-align: center; padding: 11px; font-size: 14px; font-weight: 700; border-radius: 10px; cursor: pointer; min-width: 120px; margin: 0; }
+  textarea { width: 100%; padding: 11px 12px; font-size: 14px; border: 2px solid #e5e7eb; border-radius: 10px; outline: none; font-family: inherit; resize: vertical; }
+  textarea:focus { border-color: #111827; }
+  .segm { display: flex; border: 2px solid #e5e7eb; border-radius: 10px; overflow: hidden; }
+  .segm button { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 4px; font-size: 13px; font-weight: 600; color: #4b5563; background: #fff; border-radius: 0; }
+  .segm button + button { border-left: 2px solid #e5e7eb; }
+  .segm button.sel { background: #111827; color: #fff; }
+  .ic { display: flex; flex-direction: column; gap: 2px; width: 14px; align-items: flex-start; }
+  .ic.c { align-items: center; } .ic.d { align-items: flex-end; }
+  .ic i { display: block; height: 2px; background: currentColor; border-radius: 2px; }
+  .chave { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .chave input { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; border-radius: 99px; background: #d1d5db; position: relative; flex: none; padding: 0; border: none; cursor: pointer; transition: background .2s; }
+  .chave input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .2s; }
+  .chave input:checked { background: #16a34a; }
+  .chave input:checked::after { left: 21px; }
+  .paletas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+  .pal { border: 2px solid #e5e7eb; border-radius: 10px; padding: 6px 2px; text-align: center; font-size: 11px; font-weight: 500; color: #4b5563; background: #fff; min-width: 0; display: block; }
+  .pal.sel { border-color: #111827; }
+  .pal .bolas { display: flex; justify-content: center; margin-bottom: 4px; padding-left: 5px; }
+  .pal .bolas i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; margin-left: -5px; box-shadow: 0 0 0 1px #e5e7eb; }
+  .cores { display: grid; gap: 8px; margin-top: 12px; }
+  .cor { display: flex; align-items: center; gap: 10px; border: 2px solid #e5e7eb; border-radius: 10px; padding: 8px 10px; font-size: 13px; margin: 0; font-weight: 400; cursor: pointer; }
+  .cor input { width: 32px; height: 32px; padding: 0; border: none; border-radius: 8px; background: none; cursor: pointer; flex: none; }
+  .cor b { display: block; font-size: 13px; } .cor small { color: #6b7280; font-size: 12px; }
+  .cor code { margin-left: auto; font-size: 12px; color: #6b7280; }
+  .fontes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .fonte { border: 2px solid #e5e7eb; border-radius: 10px; padding: 10px; background: #fff; color: #111827; text-align: left; display: block; min-width: 0; }
+  .fonte.sel { border-color: #111827; background: #f9fafb; }
+  .fonte .aa { display: block; font-size: 19px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+  .fonte small { font-size: 11px; color: #6b7280; font-weight: 400; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .previa-movel { margin-bottom: 14px; }
+  @media (min-width: 900px) {
+    .grade { display: grid; grid-template-columns: 1fr 380px; gap: 24px; align-items: start; }
+    .previa-movel { display: none; }
+    .previa-lado { display: block; position: sticky; top: 20px; }
+    .previa-lado .site { padding: 22px; }
+    .fontes { grid-template-columns: repeat(4, 1fr); }
+    .paletas { grid-template-columns: repeat(8, 1fr); }
+  }
+<!--/ABA_APARENCIA-->
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Painel do site</h1>
+  <div class="sub">Área da dona do site. Tudo aqui vale na hora, sem publicar o site de novo.</div>
+  <div class="msg" id="msg"></div>
+
+  <div class="card" id="login">
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password">
+    <div class="btns"><button id="entrar">Entrar</button></div>
+  </div>
+
+  <div id="painel" class="escondido">
+<!--DUAS_ABAS-->
+    <div class="abas" role="tablist">
+      <button type="button" role="tab" data-aba="aparencia">🎨 Aparência</button>
+      <button type="button" role="tab" data-aba="sorteios">🎁 Sorteios</button>
+    </div>
+<!--/DUAS_ABAS-->
+<!--ABA_APARENCIA-->
+    <section class="aba" id="aba-aparencia" data-aba="aparencia">
+      <div class="grade">
+        <div>
+          <div class="card previa-movel">
+            <div class="previa-tit">PRÉVIA · muda enquanto você edita</div>
+            <div class="previa" id="previaMovel"></div>
+          </div>
+
+          <div class="card">
+            <h2>Foto</h2>
+            <div class="ajuda">Arraste a foto para posicionar e use o zoom para aproximar ou afastar.</div>
+            <div class="recorte"><canvas id="recorte" aria-label="Posição da foto"></canvas></div>
+            <div class="zoom">
+              <button type="button" class="sec zb" id="zoomMenos" aria-label="Afastar">−</button>
+              <input type="range" id="zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom">
+              <button type="button" class="sec zb" id="zoomMais" aria-label="Aproximar">+</button>
+            </div>
+            <div class="zoomleg"><span>Mais longe</span><span>Mais perto</span></div>
+            <div class="btns">
+              <label class="botao sec" for="arquivoFoto">Trocar foto</label>
+              <input type="file" id="arquivoFoto" accept="image/*" class="escondido">
+              <button type="button" class="sec" id="centralizar">Centralizar</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Textos</h2>
+            <label>Alinhamento</label>
+            <div class="segm" id="alinhamento">
+              <button type="button" data-alinhamento="esquerda"><span class="ic"><i style="width:100%"></i><i style="width:60%"></i><i style="width:80%"></i></span>Esquerda</button>
+              <button type="button" data-alinhamento="centro"><span class="ic c"><i style="width:100%"></i><i style="width:60%"></i><i style="width:80%"></i></span>Centro</button>
+              <button type="button" data-alinhamento="direita"><span class="ic d"><i style="width:100%"></i><i style="width:60%"></i><i style="width:80%"></i></span>Direita</button>
+            </div>
+            <div class="ajuda">Vale para a foto, o título e a frase embaixo dele.</div>
+            <label for="aTitulo">Título</label>
+            <textarea id="aTitulo" rows="2" maxlength="80"></textarea>
+            <div class="ajuda">Para quebrar a linha, aperte Enter (uma vez só).</div>
+            <label for="aSub">Frase embaixo do título</label>
+            <input id="aSub" maxlength="120">
+            <label for="aBotao">Texto do botão</label>
+            <input id="aBotao" maxlength="40">
+            <label class="chave" for="aFaixa"><span>Faixa de cupons</span><input type="checkbox" id="aFaixa"></label>
+            <input id="aTextoFaixa" maxlength="80" aria-label="Texto da faixa de cupons">
+          </div>
+
+          <div class="card">
+            <h2>Cores</h2>
+            <div class="ajuda">Escolha uma combinação pronta ou ajuste cada cor.</div>
+            <div class="paletas" id="paletas"></div>
+            <div class="cores">
+              <label class="cor"><input type="color" id="corPrincipal"><span><b>Principal</b><small>botão e título</small></span><code id="hexPrincipal"></code></label>
+              <label class="cor"><input type="color" id="corCartao"><span><b>Cartão</b><small>fundo do quadro</small></span><code id="hexCartao"></code></label>
+              <label class="cor"><input type="color" id="corPagina"><span><b>Página</b><small>fundo atrás</small></span><code id="hexPagina"></code></label>
+            </div>
+            <div class="ajuda">Se a cor deixar o texto difícil de ler, o painel avisa antes de salvar.</div>
+          </div>
+
+          <div class="card">
+            <h2>Fonte</h2>
+            <div class="ajuda">Vale para o título e o botão.</div>
+            <div class="fontes" id="fontes"></div>
+          </div>
+
+          <div class="card">
+            <div class="btns" style="margin-top:0">
+              <button type="button" id="salvarAparencia">Salvar</button>
+              <button type="button" class="sec" id="voltarOriginal">Voltar ao original</button>
+            </div>
+          </div>
+        </div>
+        <div class="previa-lado">
+          <div class="previa-tit">PRÉVIA · muda enquanto você edita</div>
+          <div class="previa" id="previaLado"></div>
+        </div>
+      </div>
+    </section>
+<!--/ABA_APARENCIA-->
+<!--ABA_SORTEIOS-->
+    <section class="aba" id="aba-sorteios" data-aba="sorteios">
+    <div class="card" id="atual"></div>
+
+    <div class="card">
+      <h2 id="formTitulo">➕ Começar um sorteio novo</h2>
+      <label for="fNome">Nome do sorteio</label>
+      <input id="fNome" maxlength="40" placeholder="Ex: Sorteio dezembro">
+      <div class="ajuda">Aparece no selo do site. Ex: Black Friday, 11.11, Sorteio de janeiro.</div>
+      <div class="duas">
+        <div><label for="fInicio">Inscrições abrem</label><input id="fInicio" type="datetime-local"></div>
+        <div><label for="fFim">Fecham</label><input id="fFim" type="datetime-local"></div>
+      </div>
+      <label for="fPremio">Prêmio (opcional)</label>
+      <input id="fPremio" maxlength="80" placeholder="Ex: Kit de skincare">
+      <label for="fRegulamento">Link do regulamento (opcional)</label>
+      <input id="fRegulamento" placeholder="https://...">
+      <div class="btns">
+        <button id="salvar">Criar sorteio</button>
+        <button id="cancelarEdicao" class="sec escondido">Cancelar</button>
+      </div>
+      <div class="ajuda">Só pode haver um sorteio aberto por vez: o período de um não pode cruzar o de outro. Os anteriores continuam guardados até você apagar.</div>
+    </div>
+
+    <div class="card">
+      <h2>Sorteios anteriores</h2>
+      <div id="anteriores"></div>
+    </div>
+    </section>
+<!--/ABA_SORTEIOS-->
+  </div>
+</div>
+<script src="painel.js"></script>
+<!--ABA_APARENCIA-->
+<script src="painel-aparencia.js"></script>
+<!--/ABA_APARENCIA-->
+<!--ABA_SORTEIOS-->
+<script src="sorteios-admin.js"></script>
+<!--/ABA_SORTEIOS-->
+</body>
+</html>
