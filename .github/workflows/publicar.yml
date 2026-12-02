@@ -60,6 +60,17 @@ jobs:
             fi
             echo "Banco do sorteio: $BANCO"
           fi
+          # Painel de sorteios: um banco "sorteios" por conta, ligado como SORTEIOS_DB
+          BANCO_PAINEL=$(node -p 'require("./publicar.json").sorteios_banco || ""')
+          if [ -n "$BANCO_PAINEL" ]; then
+            ID_PAINEL=$(npx wrangler d1 list --json | node ../../scripts/banco-sorteio.js id "$BANCO_PAINEL")
+            if [ -z "$ID_PAINEL" ]; then
+              npx wrangler d1 create "$BANCO_PAINEL" --location enam
+              ID_PAINEL=$(npx wrangler d1 list --json | node ../../scripts/banco-sorteio.js id "$BANCO_PAINEL")
+            fi
+            node ../../scripts/banco-sorteio.js ligar wrangler.jsonc "$BANCO_PAINEL" "$ID_PAINEL" SORTEIOS_DB
+            echo "Banco do painel de sorteios: $BANCO_PAINEL"
+          fi
           if [ "$TIPO" = "pages" ]; then
             # Cria o projeto Pages na primeira publicação
             if ! npx wrangler pages project list --json | node ../../scripts/projeto-pages.js "$NOME" > /dev/null; then
@@ -74,6 +85,11 @@ jobs:
               # a Cloudflare usa as ligações do arquivo na publicação
               node ../../scripts/banco-sorteio.js ligar wrangler.jsonc "$BANCO" "$ID_BANCO"
               echo "Banco ligado ao site como SORTEIO_DB."
+            fi
+            if [ -n "$BANCO_PAINEL" ]; then
+              node ../../scripts/banco-sorteio.js corpo-pages "$ID_PAINEL" SORTEIOS_DB | curl -fsS -o /dev/null -X PATCH \
+                "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$NOME" \
+                -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @-
             fi
             npx wrangler pages deploy --project-name "$NOME" --branch main --commit-dirty=true
             echo "Endereço do site: https://$(npx wrangler pages project list --json | node ../../scripts/projeto-pages.js "$NOME" | cut -d, -f1)"

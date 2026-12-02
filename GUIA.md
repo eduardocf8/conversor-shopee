@@ -126,6 +126,38 @@ para e diz exatamente o que corrigir.
 
 ## 2.6 Sorteio (opcional)
 
+Há dois jeitos. Sites novos usam o **painel de sorteios** (2.6.1): o próprio cliente cria, agenda, pausa,
+encerra, baixa e apaga os sorteios, sem precisar publicar o site de novo. O jeito antigo (2.6.2) fica só para o
+sorteio de dezembro da vegrassi, até ele acabar. Os dois não podem estar ligados juntos.
+
+### 2.6.1 Painel de sorteios (padrão para sites novos)
+
+No `config.json` do cliente:
+
+```json
+"sorteio_painel": true
+```
+
+- **Antes da primeira publicação:** o token da conta (`CLOUDFLARE_API_TOKEN_CLIENTES`, para sites de clientes)
+  precisa da permissão **Account → D1 → Edit**.
+- Todos os sites da conta usam **um banco só**, chamado `sorteios`, criado sozinho na primeira publicação. Cada
+  site só enxerga os próprios sorteios (o plano grátis da Cloudflare permite só 10 bancos por conta).
+- **Senha do painel:** no projeto do site → Settings → Variables and Secrets → Add, tipo **Secret**, nome
+  `SORTEIO_SENHA`, com pelo menos 12 caracteres. Depois publique de novo. Cinco senhas erradas travam o painel
+  por 15 minutos.
+- O cliente abre `https://<endereço do site>/sorteio-admin`, digita a senha e:
+  - **Começar um sorteio novo:** nome (aparece no selo do site), quando as inscrições abrem e fecham, prêmio e
+    link do regulamento (os dois opcionais). Só pode haver um sorteio aberto por vez: o período de um não pode
+    cruzar o de outro, mas dá para deixar o próximo agendado.
+  - **Editar, Pausar/Retomar, Encerrar agora.**
+  - **Baixar planilha** (abre no Excel) de qualquer sorteio, inclusive dos anteriores.
+  - **Apagar** as inscrições de um sorteio que já acabou (pede para digitar APAGAR). O texto do formulário promete
+    que os dados são apagados depois do resultado: lembre o cliente disso.
+- No site, o quadro do sorteio aparece sozinho: aberto (com o formulário), agendado ("as inscrições abrem em…"),
+  pausado ou encerrado ("o resultado sai no meu Instagram"). Sem sorteio nenhum, o quadro some.
+
+### 2.6.2 Jeito antigo (só a vegrassi, até o fim de dezembro)
+
 Formulário em que quem comprou pelo link do cliente se inscreve com **nome completo, número do pedido e
 WhatsApp**. Para ligar, acrescente no `config.json` do cliente:
 

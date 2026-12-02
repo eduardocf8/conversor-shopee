@@ -5,6 +5,7 @@
 
 import { tratarConversao } from "./converter.js";
 import { tratarInscricao, tratarAdmin } from "./sorteio.js";
+import { tratarSorteiosPublico, tratarSorteiosAdmin } from "./sorteios.js";
 
 export default {
   async fetch(request, env) {
@@ -14,6 +15,9 @@ export default {
     }
     if (pathname === "/api/sorteio") return tratarInscricao(request, env);
     if (pathname === "/api/sorteio-admin") return tratarAdmin(request, env);
+    // No tipo "workers", o SITE vem das vars do wrangler.jsonc
+    if (pathname === "/api/sorteios") return tratarSorteiosPublico(request, env);
+    if (pathname === "/api/sorteios-admin") return tratarSorteiosAdmin(request, env);
     if (pathname.startsWith("/api/")) {
       return new Response(JSON.stringify({ erro: "Não encontrado" }), {
         status: 404,

@@ -81,6 +81,7 @@ test("tipo pages: wrangler.jsonc de Pages e função com o SUB_ID do cliente", (
     nome: BASE.cloudflare.nome_projeto,
     account_id: BASE.cloudflare.account_id,
     sorteio_banco: null,
+    sorteios_banco: null,
   });
 });
 
@@ -209,6 +210,41 @@ test("sorteio ligado: formulário, área do dono, funções e nome do banco", ()
     assert.ok(fs.existsSync(path.join(destino, arquivo)), arquivo);
   }
   assert.equal(JSON.parse(fs.readFileSync(path.join(destino, "publicar.json"))).sorteio_banco, "sorteio-fulana");
+});
+
+test("painel de sorteios: quadro, painel, funções com o SITE e banco da conta", () => {
+  const { html, destino } = montarCom(com({ nome: "fulana", sorteio_painel: true, cloudflare: { ...BASE.cloudflare, tipo: "pages", nome_projeto: "fulana" } }));
+  assert.ok(html.includes('id="sorteioPainel"'));
+  assert.ok(html.includes('data-endpoint="/api/sorteios"'));
+  assert.ok(html.includes("Autorizo fulana a usar"));
+  assert.ok(!html.includes("<!--SORTEIO") && !html.includes("{{"));
+  const painel = fs.readFileSync(path.join(destino, "public/sorteio-admin.html"), "utf8");
+  assert.ok(painel.includes("sorteios-admin.js") && painel.includes("Começar um sorteio novo"));
+  assert.ok(fs.existsSync(path.join(destino, "public/sorteios-admin.js")));
+  for (const arquivo of ["sorteios.js", "sorteios-admin.js"]) {
+    const codigo = fs.readFileSync(path.join(destino, "functions/api", arquivo), "utf8");
+    assert.ok(codigo.includes('const SITE = "fulana";'), arquivo);
+  }
+  assert.ok(!fs.existsSync(path.join(destino, "functions/api/sorteio.js")), "sem as funções do modo antigo");
+  const pub = JSON.parse(fs.readFileSync(path.join(destino, "publicar.json")));
+  assert.equal(pub.sorteios_banco, "sorteios");
+  assert.equal(pub.sorteio_banco, null);
+});
+
+test("painel e modo antigo não podem ser ligados juntos", () => {
+  assert.throws(() => montarCom(com({ sorteio: SORTEIO, sorteio_painel: true })), /não os dois/);
+  assert.throws(() => montarCom(com({ sorteio_painel: "sim" })), ConfigInvalida);
+});
+
+test("modo antigo continua igual: sem o quadro do painel, mesmas funções e banco", () => {
+  const { html, destino } = montarCom(com({ sorteio: { ...SORTEIO, base: "dezembro" }, cloudflare: { ...BASE.cloudflare, tipo: "pages", nome_projeto: "vegrassi" } }));
+  assert.ok(!html.includes("sorteioPainel"));
+  assert.ok(!html.includes("data-endpoint"), "o formulário antigo continua mandando para /api/sorteio");
+  assert.ok(fs.readFileSync(path.join(destino, "functions/api/sorteio.js"), "utf8").includes("tratarInscricao"));
+  assert.ok(!fs.existsSync(path.join(destino, "functions/api/sorteios.js")));
+  const pub = JSON.parse(fs.readFileSync(path.join(destino, "publicar.json")));
+  assert.equal(pub.sorteio_banco, "sorteio-vegrassi-dezembro");
+  assert.equal(pub.sorteios_banco, null);
 });
 
 test("sorteio: \"base\" nova vira um banco novo; inválida é recusada", () => {
