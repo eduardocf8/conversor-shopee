@@ -1,0 +1,23 @@
+{
+  "nome": "Larissa Camargo",
+  "titulo": "Gerador de Links Shopee • Larissa Camargo",
+  "subtitulo": "Cupom exclusivo • cole seu link e ganhe desconto",
+  "descricao": "Cole o link do produto da Shopee e ganhe o cupom exclusivo da Larissa Camargo.",
+  "texto_botao": "💰 Gerar link com desconto",
+  "mostrar_faixa_cupons": false,
+  "texto_faixa_cupons": "🔥 Restam poucos cupons disponíveis hoje!",
+  "cores": {
+    "principal": "#ee4d2d",
+    "escura": "#d73211",
+    "fundo": "#fff5f2"
+  },
+  "sub_id": "siteconversor",
+  "cloudflare": {
+    "conta": "clientes",
+    "tipo": "pages",
+    "nome_projeto": "eularissacamargooficial",
+    "account_id": "7a7caf0c09a4718a967e1d56cc33ce25"
+  },
+  "sorteio_painel": true,
+  "aparencia_painel": true
+}
