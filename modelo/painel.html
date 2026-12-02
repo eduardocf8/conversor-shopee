@@ -38,6 +38,13 @@
   .escondido { display: none; }
   .vazio { font-size: 14px; color: #6b7280; }
   .wrap { width: 100%; max-width: 460px; }
+  .topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .botao-senha { flex: none; width: auto; min-width: 0; font-size: 13px; color: #111827; background: #fff; border: 2px solid #e5e7eb; border-radius: 99px; padding: 7px 12px; white-space: nowrap; }
+  .botao-senha.ativo { border-color: #111827; }
+  .botao-senha.escondido { display: none; }
+  .forca { display: flex; gap: 4px; margin-top: 8px; }
+  .forca i { flex: 1; height: 4px; border-radius: 4px; background: #e5e7eb; }
+  .forca i.on { background: #16a34a; }
   .abas { display: flex; background: #e5e7eb; border-radius: 12px; padding: 4px; margin-bottom: 16px; gap: 4px; }
   .abas button { flex: 1; min-width: 0; background: transparent; color: #6b7280; padding: 9px; border-radius: 9px; }
   .abas button.ativa { background: #fff; color: #111827; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
@@ -112,9 +119,31 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Painel do site</h1>
-  <div class="sub">Área da dona do site. Tudo aqui vale na hora, sem publicar o site de novo.</div>
+  <div class="topo">
+    <div>
+      <h1>Painel do site</h1>
+      <div class="sub">Área da dona do site. Tudo aqui vale na hora, sem publicar o site de novo.</div>
+    </div>
+    <button type="button" class="botao-senha escondido" id="abrirTrocaSenha">🔒 Trocar senha</button>
+  </div>
   <div class="msg" id="msg"></div>
+
+  <div class="card escondido" id="trocaSenha">
+    <h2>Trocar a senha do painel</h2>
+    <div class="ajuda">A senha nova vale na hora, inclusive em outros celulares e computadores.</div>
+    <label for="tsAtual">Senha atual</label>
+    <input id="tsAtual" type="password" autocomplete="current-password">
+    <label for="tsNova">Senha nova</label>
+    <input id="tsNova" type="password" autocomplete="new-password" maxlength="200">
+    <div class="forca" id="tsForca"><i></i><i></i><i></i><i></i></div>
+    <div class="ajuda">Pelo menos 12 caracteres.</div>
+    <label for="tsRepetir">Repita a senha nova</label>
+    <input id="tsRepetir" type="password" autocomplete="new-password" maxlength="200">
+    <div class="btns">
+      <button type="button" id="tsTrocar">Trocar senha</button>
+      <button type="button" class="sec" id="tsCancelar">Cancelar</button>
+    </div>
+  </div>
 
   <div class="card" id="login">
     <label for="senha">Senha</label>

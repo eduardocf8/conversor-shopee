@@ -232,6 +232,9 @@ test("painel de sorteios: quadro, painel, funções com o SITE e banco da conta"
     assert.ok(codigo.includes('const SITE = "fulana";'), arquivo);
   }
   assert.ok(!fs.existsSync(path.join(destino, "functions/api/sorteio.js")), "sem as funções do modo antigo");
+  const trocaSenha = fs.readFileSync(path.join(destino, "functions/api/painel-senha.js"), "utf8");
+  assert.ok(trocaSenha.includes('const SITE = "fulana";') && trocaSenha.includes("tratarSenhaPainel"));
+  assert.ok(painel.includes('id="abrirTrocaSenha"') && painel.includes('id="trocaSenha"'));
   const pub = JSON.parse(fs.readFileSync(path.join(destino, "publicar.json")));
   assert.equal(pub.sorteios_banco, "sorteios");
   assert.equal(pub.sorteio_banco, null);
@@ -248,6 +251,7 @@ test("modo antigo continua igual: sem o quadro do painel, mesmas funções e ban
   assert.ok(!html.includes("data-endpoint"), "o formulário antigo continua mandando para /api/sorteio");
   assert.ok(fs.readFileSync(path.join(destino, "functions/api/sorteio.js"), "utf8").includes("tratarInscricao"));
   assert.ok(!fs.existsSync(path.join(destino, "functions/api/sorteios.js")));
+  assert.ok(!fs.existsSync(path.join(destino, "functions/api/painel-senha.js")), "a Vegrassi não ganha a troca de senha");
   const pub = JSON.parse(fs.readFileSync(path.join(destino, "publicar.json")));
   assert.equal(pub.sorteio_banco, "sorteio-vegrassi-dezembro");
   assert.equal(pub.sorteios_banco, null);
@@ -373,6 +377,7 @@ test("aparência sem sorteios: só a aba Aparência, mesmo banco do painel", () 
   assert.ok(painel.includes('id="aba-aparencia"') && !painel.includes('id="aba-sorteios"') && !painel.includes('class="abas"'));
   assert.ok(!fs.existsSync(path.join(destino, "public/sorteios-admin.js")));
   assert.ok(!fs.existsSync(path.join(destino, "functions/api/sorteios.js")));
+  assert.ok(fs.existsSync(path.join(destino, "functions/api/painel-senha.js")), "troca de senha também sem sorteios");
   assert.equal(JSON.parse(fs.readFileSync(path.join(destino, "publicar.json"))).sorteios_banco, "sorteios");
 });
 

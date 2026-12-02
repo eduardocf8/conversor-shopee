@@ -364,6 +364,14 @@ function montar(cliente, { raiz = RAIZ, saida = path.join(raiz, "dist"), publica
         fs.writeFileSync(path.join(destino, "functions", "api", arquivo), codigo);
       }
     }
+    if (config.sorteio_painel || config.aparencia_painel) {
+      // Troca de senha do painel (vale para as duas abas)
+      const cabecalho = `// Gerado por scripts/montar.js — não edite à mão.\nconst SITE = ${JSON.stringify(config.cloudflare.nome_projeto)};\n`;
+      fs.writeFileSync(
+        path.join(destino, "functions", "api", "painel-senha.js"),
+        `${cabecalho}import { tratarSenhaPainel } from "../../../../src/painel.js";\n\nexport const onRequest = ({ request, env }) => tratarSenhaPainel(request, { ...env, SITE });\n`,
+      );
+    }
     if (config.aparencia_painel) {
       for (const [arquivo, codigo] of Object.entries(gerarFuncoesAparencia(config))) {
         fs.writeFileSync(path.join(destino, "functions", arquivo), codigo);
