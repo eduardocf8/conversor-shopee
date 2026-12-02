@@ -145,6 +145,14 @@ No `config.json` do cliente:
 - **Senha do painel:** no projeto do site → Settings → Variables and Secrets → Add, tipo **Secret**, nome
   `PAINEL_SENHA`, com pelo menos 12 caracteres. Depois publique de novo. Cinco senhas erradas travam o painel
   por 15 minutos. (O nome antigo, `SORTEIO_SENHA`, também vale.) A mesma senha serve para as duas abas do painel.
+- **Troca de senha pelo cliente:** depois de entrar, o botão **🔒 Trocar senha** (no alto do painel) deixa o cliente
+  escolher a própria senha, com pelo menos 12 caracteres. Vale na hora, em qualquer aparelho, sem publicar de novo.
+  A senha dele fica no banco só em forma embaralhada (resumo com sal): nem você consegue ver qual é.
+  - A `PAINEL_SENHA` continua abrindo o painel: ela é a sua **chave mestra**. Entregue ao cliente uma senha
+    provisória, peça para ele trocar no primeiro acesso e depois troque a `PAINEL_SENHA` na Cloudflare por uma que
+    só você saiba (e publique de novo).
+  - **Cliente esqueceu a senha:** entre com a chave mestra, clique em **Trocar senha** e crie uma provisória para
+    ele (no campo "Senha atual", digite a chave mestra). A senha esquecida para de valer na hora.
 - O cliente abre `https://<endereço do site>/painel`, digita a senha e, na aba **Sorteios**:
   - **Começar um sorteio novo:** nome (aparece no selo do site), quando as inscrições abrem e fecham, prêmio e
     link do regulamento (os dois opcionais). Só pode haver um sorteio aberto por vez: o período de um não pode
