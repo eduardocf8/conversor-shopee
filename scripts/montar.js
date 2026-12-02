@@ -43,6 +43,17 @@ const FONTES = {
   fredoka: { familia: "Fredoka", arquivo: (peso) => `fredoka-latin-${peso}-normal.woff2`, pesos: [400, 600, 700] },
 };
 
+// Fontes da aba Aparência do painel (mesma lista de src/aparencia.js; o teste confere)
+const FONTES_PAINEL = {
+  fredoka: { pasta: "fredoka", arquivo: "fredoka-latin-700-normal.woff2" },
+  poppins: { pasta: "poppins", arquivo: "poppins-latin-700-normal.woff2" },
+  montserrat: { pasta: "montserrat", arquivo: "montserrat-latin-700-normal.woff2" },
+  nunito: { pasta: "nunito", arquivo: "nunito-latin-700-normal.woff2" },
+  quicksand: { pasta: "quicksand", arquivo: "quicksand-latin-700-normal.woff2" },
+  playfair: { pasta: "playfair-display", arquivo: "playfair-display-latin-700-normal.woff2" },
+  lora: { pasta: "lora", arquivo: "lora-latin-700-normal.woff2" },
+};
+
 const cor = padrao(/^#[0-9a-fA-F]{6}$/, "use uma cor no formato #RRGGBB, ex: #ee4d2d");
 
 const ESQUEMA = {
@@ -72,8 +83,10 @@ const ESQUEMA = {
     base: opcional(padrao(/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/, "só letras minúsculas, números e hífen, ex: dezembro")),
     regulamento: opcional(padrao(/^https:\/\/[^\s"'<>]{1,300}$/, "use um link completo começando com https://")),
   }),
-  // Opcional: sorteios controlados pela dona do site num painel (/sorteio-admin), um banco por conta
+  // Opcional: sorteios controlados pela dona do site no painel (/painel), um banco por conta
   sorteio_painel: opcional(booleano),
+  // Opcional: a dona do site muda foto, textos, cores, fonte e alinhamento no painel (/painel)
+  aparencia_painel: opcional(booleano),
   sub_id: padrao(/^[A-Za-z0-9]{1,100}$/, "só letras sem acento e números (exigência da Shopee)"),
   cloudflare: {
     conta: padrao(/^(?:clientes|pessoal)$/, 'use "clientes" (conta Cloudflare dos clientes) ou "pessoal" (sua conta)'),
@@ -124,6 +137,9 @@ function lerConfig(cliente, raiz = RAIZ) {
   }
   if (config.sorteio && config.sorteio_painel) {
     throw new ConfigInvalida(`Use "sorteio" (modo antigo) ou "sorteio_painel": true, não os dois.`);
+  }
+  if (config.aparencia_painel && config.cloudflare.tipo !== "pages") {
+    throw new ConfigInvalida(`"aparencia_painel" só funciona em sites do tipo "pages".`);
   }
   if (config.mostrar_faixa_cupons && !config.texto_faixa_cupons.trim()) {
     throw new ConfigInvalida(`"texto_faixa_cupons" não pode ficar vazio com a faixa ligada.`);
@@ -249,6 +265,42 @@ function gerarFuncoesPainel(config) {
   };
 }
 
+// Como o site foi publicado: ponto de partida da aba Aparência e do botão "Voltar ao original"
+function aparenciaPadrao(config) {
+  return {
+    titulo: config.titulo,
+    subtitulo: config.subtitulo,
+    texto_botao: config.texto_botao,
+    faixa: config.mostrar_faixa_cupons,
+    texto_faixa: config.texto_faixa_cupons,
+    alinhamento: "centro",
+    fonte: config.fonte || "padrao",
+    cores: {
+      principal: config.cores.principal.toLowerCase(),
+      cartao: "#ffffff",
+      pagina: (config.cores.fundo_pagina || config.cores.fundo).toLowerCase(),
+    },
+  };
+}
+
+// Funções da aba Aparência: a página inicial (functions/index.js), a foto e o painel
+function gerarFuncoesAparencia(config) {
+  const cabecalho = `// Gerado por scripts/montar.js — não edite à mão.\nconst SITE = ${JSON.stringify(config.cloudflare.nome_projeto)};\n`;
+  return {
+    "index.js": `${cabecalho}import { aplicarAparencia } from "../../../src/aparencia.js";\n\nexport const onRequest = (contexto) => aplicarAparencia(contexto.request, { ...contexto.env, SITE }, () => contexto.next());\n`,
+    "api/foto.js": `${cabecalho}import { tratarFoto } from "../../../../src/aparencia.js";\n\nexport const onRequest = ({ request, env }) => tratarFoto(request, { ...env, SITE });\n`,
+    "api/aparencia-admin.js": `${cabecalho}const PADRAO = ${JSON.stringify(aparenciaPadrao(config))};\nimport { tratarAparenciaAdmin } from "../../../../src/aparencia.js";\n\nexport const onRequest = ({ request, env }) => tratarAparenciaAdmin(request, { ...env, SITE, PADRAO });\n`,
+  };
+}
+
+// Página do painel: só as abas ligadas no config
+function gerarPainelHtml(modelo, config) {
+  let html = modelo.replace(/<!--ABA_SORTEIOS-->\n?([\s\S]*?)<!--\/ABA_SORTEIOS-->\n?/g, config.sorteio_painel ? "$1" : "");
+  html = html.replace(/<!--ABA_APARENCIA-->\n?([\s\S]*?)<!--\/ABA_APARENCIA-->\n?/g, config.aparencia_painel ? "$1" : "");
+  html = html.replace(/<!--DUAS_ABAS-->\n?([\s\S]*?)<!--\/DUAS_ABAS-->\n?/g, config.sorteio_painel && config.aparencia_painel ? "$1" : "");
+  return html;
+}
+
 // O Pages só roda funções da pasta functions/; o SUB_ID vai direto no código
 // porque as "vars" do arquivo de configuração não chegam às funções do Pages.
 function gerarFuncaoPages(config) {
@@ -277,10 +329,20 @@ function montar(cliente, { raiz = RAIZ, saida = path.join(raiz, "dist"), publica
   fs.copyFileSync(path.join(modelo, "app.js"), path.join(publico, "app.js"));
   fs.copyFileSync(path.join(modelo, "_headers"), path.join(publico, "_headers"));
   fs.writeFileSync(path.join(publico, "foto.jpg"), foto);
+  if (config.sorteio_painel || config.aparencia_painel) {
+    // Painel do site: /painel, com as abas ligadas no config
+    fs.writeFileSync(path.join(publico, "painel.html"), gerarPainelHtml(fs.readFileSync(path.join(modelo, "painel.html"), "utf8"), config));
+    fs.copyFileSync(path.join(modelo, "painel.js"), path.join(publico, "painel.js"));
+  }
   if (config.sorteio_painel) {
-    // Mesmo endereço do modo antigo: /sorteio-admin
-    fs.copyFileSync(path.join(modelo, "sorteios-admin.html"), path.join(publico, "sorteio-admin.html"));
     fs.copyFileSync(path.join(modelo, "sorteios-admin.js"), path.join(publico, "sorteios-admin.js"));
+  }
+  if (config.aparencia_painel) {
+    fs.copyFileSync(path.join(modelo, "painel-aparencia.js"), path.join(publico, "painel-aparencia.js"));
+    fs.mkdirSync(path.join(publico, "fontes", "painel"), { recursive: true });
+    for (const { pasta, arquivo } of Object.values(FONTES_PAINEL)) {
+      fs.copyFileSync(path.join(modelo, "fontes", pasta, arquivo), path.join(publico, "fontes", "painel", arquivo));
+    }
   }
   if (config.sorteio) {
     fs.copyFileSync(path.join(modelo, "sorteio-admin.html"), path.join(publico, "sorteio-admin.html"));
@@ -288,7 +350,7 @@ function montar(cliente, { raiz = RAIZ, saida = path.join(raiz, "dist"), publica
   }
   if (config.fonte) {
     const fonte = FONTES[config.fonte];
-    fs.mkdirSync(path.join(publico, "fontes"));
+    fs.mkdirSync(path.join(publico, "fontes"), { recursive: true });
     for (const peso of fonte.pesos) {
       fs.copyFileSync(path.join(modelo, "fontes", config.fonte, fonte.arquivo(peso)), path.join(publico, "fontes", fonte.arquivo(peso)));
     }
@@ -300,6 +362,11 @@ function montar(cliente, { raiz = RAIZ, saida = path.join(raiz, "dist"), publica
     if (config.sorteio_painel) {
       for (const [arquivo, codigo] of Object.entries(gerarFuncoesPainel(config))) {
         fs.writeFileSync(path.join(destino, "functions", "api", arquivo), codigo);
+      }
+    }
+    if (config.aparencia_painel) {
+      for (const [arquivo, codigo] of Object.entries(gerarFuncoesAparencia(config))) {
+        fs.writeFileSync(path.join(destino, "functions", arquivo), codigo);
       }
     }
     if (config.sorteio) {
@@ -319,14 +386,14 @@ function montar(cliente, { raiz = RAIZ, saida = path.join(raiz, "dist"), publica
     sorteio_banco: config.sorteio
       ? `sorteio-${config.cloudflare.nome_projeto}${config.sorteio.base ? `-${config.sorteio.base}` : ""}`
       : null,
-    // Painel de sorteios: um banco por conta Cloudflare, ligado como SORTEIOS_DB
-    sorteios_banco: config.sorteio_painel ? "sorteios" : null,
+    // Painel do site (sorteios e aparência): um banco por conta Cloudflare, ligado como SORTEIOS_DB
+    sorteios_banco: config.sorteio_painel || config.aparencia_painel ? "sorteios" : null,
   };
   fs.writeFileSync(path.join(destino, "publicar.json"), JSON.stringify(dadosPublicacao, null, 2) + "\n");
   return destino;
 }
 
-module.exports = { montar, lerConfig, gerarHtml, escaparHtml, ConfigInvalida };
+module.exports = { montar, lerConfig, gerarHtml, escaparHtml, ConfigInvalida, FONTES_PAINEL, aparenciaPadrao };
 
 if (require.main === module) {
   const [cliente, ...opcoes] = process.argv.slice(2);

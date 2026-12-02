@@ -143,9 +143,9 @@ No `config.json` do cliente:
 - Todos os sites da conta usam **um banco só**, chamado `sorteios`, criado sozinho na primeira publicação. Cada
   site só enxerga os próprios sorteios (o plano grátis da Cloudflare permite só 10 bancos por conta).
 - **Senha do painel:** no projeto do site → Settings → Variables and Secrets → Add, tipo **Secret**, nome
-  `SORTEIO_SENHA`, com pelo menos 12 caracteres. Depois publique de novo. Cinco senhas erradas travam o painel
-  por 15 minutos.
-- O cliente abre `https://<endereço do site>/sorteio-admin`, digita a senha e:
+  `PAINEL_SENHA`, com pelo menos 12 caracteres. Depois publique de novo. Cinco senhas erradas travam o painel
+  por 15 minutos. (O nome antigo, `SORTEIO_SENHA`, também vale.) A mesma senha serve para as duas abas do painel.
+- O cliente abre `https://<endereço do site>/painel`, digita a senha e, na aba **Sorteios**:
   - **Começar um sorteio novo:** nome (aparece no selo do site), quando as inscrições abrem e fecham, prêmio e
     link do regulamento (os dois opcionais). Só pode haver um sorteio aberto por vez: o período de um não pode
     cruzar o de outro, mas dá para deixar o próximo agendado.
@@ -184,6 +184,36 @@ WhatsApp**. Para ligar, acrescente no `config.json` do cliente:
   texto do formulário promete que os dados são apagados depois do resultado.
 - ⚠️ Sorteio que exige compra para participar normalmente precisa de autorização do Ministério da Fazenda
   (Lei 5.768/71). O cliente deve confirmar isso antes de divulgar.
+
+## 2.7 Aparência pelo painel (opcional)
+
+O cliente muda sozinho, em `https://<endereço do site>/painel` (aba **Aparência**), sem você publicar de novo:
+
+- **Foto:** troca, arrasta para posicionar e dá zoom (botões − e + ou a barra). O celular reduz a foto antes de
+  enviar.
+- **Textos:** título (com até uma quebra de linha), frase embaixo do título, texto do botão e faixa de cupons
+  (liga, desliga e muda o texto).
+- **Alinhamento** da foto, do título e da frase: esquerda, centro ou direita.
+- **Cores:** 8 combinações prontas ou cada cor à mão (principal, cartão e página). O painel avisa quando o texto
+  fica difícil de ler.
+- **Fonte** do título e do botão: Padrão, Fredoka, Poppins, Montserrat, Nunito, Quicksand, Playfair ou Lora.
+- **Prévia ao vivo** e o botão **Voltar ao original**, que desfaz tudo e volta ao que está no `config.json`.
+
+Para ligar, no `config.json` do cliente (só sites do tipo `pages`):
+
+```json
+"aparencia_painel": true
+```
+
+- Usa o mesmo banco `sorteios` da conta e a mesma senha (`PAINEL_SENHA`) do painel de sorteios. Com os dois
+  ligados, o painel mostra as duas abas.
+- O `config.json` continua sendo o ponto de partida: o que o cliente nunca mudou no painel segue o que está lá.
+  Mudou o `config.json` e publicou de novo? Vale o que o cliente salvou no painel, até ele clicar em
+  **Voltar ao original**.
+- Com a aparência ligada, cada visita à página inicial passa por uma função da Cloudflare (o plano grátis dá
+  100 mil por dia, somando os sites da conta, e as conversões de link também contam). Se o banco falhar, a página
+  abre com a aparência do `config.json`. Se um dia a conta chegar perto do limite, o plano pago da Cloudflare
+  (Workers Paid, US$ 5 por mês) cobre 10 milhões.
 
 ## 3. Atualizar o site de um cliente
 

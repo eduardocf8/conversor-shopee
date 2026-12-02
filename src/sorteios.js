@@ -14,6 +14,7 @@
 // ============================================================
 
 import { responder, veioDeOutroSite, lerCorpoLimitado } from "./converter.js";
+import { entrarNoPainel, contarELimitar, ipDe } from "./painel.js";
 import {
   normalizarNome,
   nomeValido,
@@ -26,25 +27,8 @@ import {
 } from "./sorteio.js";
 
 const TAMANHO_MAXIMO_CORPO = 4 * 1024;
-const TAMANHO_MINIMO_SENHA = 12;
 const LIMITE_INSCRICOES = 10; // por IP a cada 10 min
-const LIMITE_SENHA_ERRADA = 5; // tentativas erradas por IP a cada 15 min
-const tentativas = { inscricao: new Map(), senha: new Map() };
-
-function contarELimitar(mapa, ip, limite, janelaMs, registrar = true) {
-  const agora = Date.now();
-  const recentes = (mapa.get(ip) || []).filter((t) => agora - t < janelaMs);
-  if (registrar) recentes.push(agora);
-  mapa.set(ip, recentes);
-  if (mapa.size > 5000) {
-    for (const [chave, tempos] of mapa) {
-      if (!tempos.some((t) => agora - t < janelaMs)) mapa.delete(chave);
-    }
-  }
-  return recentes.length > limite;
-}
-
-const ipDe = (request) => request.headers.get("cf-connecting-ip") || "desconhecido";
+const tentativas = { inscricao: new Map() };
 
 // ---------- Banco ----------
 
@@ -222,49 +206,14 @@ async function inscrever(request, env) {
 
 // ---------- Painel da dona: POST /api/sorteios-admin ----------
 
-async function sha256(texto) {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto)));
-}
-
-async function senhaConfere(digitada, correta) {
-  const [a, b] = await Promise.all([sha256(String(digitada || "")), sha256(correta)]);
-  let diferenca = 0;
-  for (let i = 0; i < a.length; i++) diferenca |= a[i] ^ b[i];
-  return diferenca === 0;
-}
-
 async function buscarDoSite(db, site, id) {
   if (!Number.isInteger(id) || id <= 0) return null;
   return db.prepare("SELECT * FROM sorteios WHERE site = ? AND id = ?").bind(site, id).first();
 }
 
 export async function tratarSorteiosAdmin(request, env) {
-  if (request.method !== "POST") return responder(405, { erro: "Método não permitido" }, { Allow: "POST" });
-  const ip = ipDe(request);
-  if (contarELimitar(tentativas.senha, ip, LIMITE_SENHA_ERRADA - 1, 15 * 60 * 1000, false)) {
-    return responder(429, { erro: "Muitas senhas erradas. Espere 15 minutos." });
-  }
-  if (veioDeOutroSite(request)) return responder(403, { erro: "Origem não permitida." });
-  if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) {
-    return responder(415, { erro: "Formato não suportado." });
-  }
-  if (!env.SORTEIO_SENHA || env.SORTEIO_SENHA.length < TAMANHO_MINIMO_SENHA) {
-    return responder(503, { erro: `A senha da área do sorteio ainda não foi cadastrada (mínimo de ${TAMANHO_MINIMO_SENHA} caracteres).` });
-  }
-  if (!env.SORTEIOS_DB || !env.SITE) return responder(503, { erro: "O banco de sorteios não está ligado a este site." });
-
-  const bruto = await lerCorpoLimitado(request, TAMANHO_MAXIMO_CORPO);
-  let corpo;
-  try {
-    corpo = JSON.parse(bruto || "");
-  } catch (e) {
-    return responder(400, { erro: "Pedido inválido." });
-  }
-  if (!corpo || typeof corpo !== "object") return responder(400, { erro: "Pedido inválido." });
-  if (!(await senhaConfere(corpo.senha, env.SORTEIO_SENHA))) {
-    contarELimitar(tentativas.senha, ip, LIMITE_SENHA_ERRADA, 15 * 60 * 1000);
-    return responder(401, { erro: "Senha errada." });
-  }
+  const { corpo, resposta } = await entrarNoPainel(request, env, TAMANHO_MAXIMO_CORPO);
+  if (resposta) return resposta;
 
   const db = env.SORTEIOS_DB;
   const site = env.SITE;

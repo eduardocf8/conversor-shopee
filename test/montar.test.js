@@ -218,9 +218,15 @@ test("painel de sorteios: quadro, painel, funções com o SITE e banco da conta"
   assert.ok(html.includes('data-endpoint="/api/sorteios"'));
   assert.ok(html.includes("Autorizo fulana a usar"));
   assert.ok(!html.includes("<!--SORTEIO") && !html.includes("{{"));
-  const painel = fs.readFileSync(path.join(destino, "public/sorteio-admin.html"), "utf8");
+  const painel = fs.readFileSync(path.join(destino, "public/painel.html"), "utf8");
   assert.ok(painel.includes("sorteios-admin.js") && painel.includes("Começar um sorteio novo"));
+  assert.ok(!painel.includes("painel-aparencia.js") && !painel.includes('id="aba-aparencia"'), "sem a aba Aparência");
+  assert.ok(!painel.includes('class="abas"'), "uma aba só: sem os botões de abas");
+  assert.ok(!painel.includes("<!--"), "sem marcador sobrando");
   assert.ok(fs.existsSync(path.join(destino, "public/sorteios-admin.js")));
+  assert.ok(fs.existsSync(path.join(destino, "public/painel.js")));
+  assert.ok(!fs.existsSync(path.join(destino, "public/sorteio-admin.html")), "o painel novo fica em /painel");
+  assert.ok(!fs.existsSync(path.join(destino, "functions/index.js")), "sem aparência, a página inicial não passa por função");
   for (const arquivo of ["sorteios.js", "sorteios-admin.js"]) {
     const codigo = fs.readFileSync(path.join(destino, "functions/api", arquivo), "utf8");
     assert.ok(codigo.includes('const SITE = "fulana";'), arquivo);
@@ -329,4 +335,55 @@ test("nome de cliente não permite sair da pasta clientes/", () => {
   for (const cliente of ["../modelo", "..", "/etc", "a/b", "", undefined, "Teste"]) {
     assert.throws(() => montar(cliente, { raiz }), ConfigInvalida, String(cliente));
   }
+});
+
+test("aparência no painel: abas, funções com SITE e padrão, fontes e banco", () => {
+  const titulo = "Achadinhos\nda Bia";
+  const { html, destino } = montarCom(
+    com({ nome: "bia", titulo, sorteio_painel: true, aparencia_painel: true, fonte: "fredoka", cloudflare: { ...BASE.cloudflare, tipo: "pages", nome_projeto: "bia" } }),
+  );
+  assert.ok(!html.includes("{{"));
+  const painel = fs.readFileSync(path.join(destino, "public/painel.html"), "utf8");
+  for (const trecho of ['class="abas"', 'id="aba-aparencia"', 'id="aba-sorteios"', "painel-aparencia.js", "sorteios-admin.js", "fontes/painel/lora-latin-700-normal.woff2"]) {
+    assert.ok(painel.includes(trecho), trecho);
+  }
+  assert.ok(!painel.includes("<!--"));
+  assert.equal(painel.split("<style>").length, 2, "um bloco de estilo só");
+  assert.equal(painel.split("</style>").length, 2, "um fechamento de estilo só");
+  assert.ok(painel.indexOf("painel-aparencia.js") < painel.indexOf("sorteios-admin.js"), "Aparência é a primeira aba");
+  const { FONTES_PAINEL } = require("../scripts/montar.js");
+  for (const { arquivo } of Object.values(FONTES_PAINEL)) assert.ok(fs.existsSync(path.join(destino, "public/fontes/painel", arquivo)), arquivo);
+  assert.ok(fs.existsSync(path.join(destino, "public/fontes/fredoka-latin-400-normal.woff2")), "a fonte do config continua");
+  const index = fs.readFileSync(path.join(destino, "functions/index.js"), "utf8");
+  assert.ok(index.includes('const SITE = "bia";') && index.includes("aplicarAparencia") && index.includes('"../../../src/aparencia.js"'));
+  const adminCodigo = fs.readFileSync(path.join(destino, "functions/api/aparencia-admin.js"), "utf8");
+  const padrao = JSON.parse(adminCodigo.match(/const PADRAO = (.*);\n/)[1]);
+  assert.equal(padrao.titulo, titulo);
+  assert.equal(padrao.fonte, "fredoka");
+  assert.equal(padrao.alinhamento, "centro");
+  assert.equal(padrao.cores.cartao, "#ffffff");
+  assert.equal(padrao.cores.principal, BASE.cores.principal.toLowerCase());
+  assert.ok(fs.readFileSync(path.join(destino, "functions/api/foto.js"), "utf8").includes('const SITE = "bia";'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(destino, "publicar.json"))).sorteios_banco, "sorteios");
+});
+
+test("aparência sem sorteios: só a aba Aparência, mesmo banco do painel", () => {
+  const { destino } = montarCom(com({ aparencia_painel: true, cloudflare: { ...BASE.cloudflare, tipo: "pages" } }));
+  const painel = fs.readFileSync(path.join(destino, "public/painel.html"), "utf8");
+  assert.ok(painel.includes('id="aba-aparencia"') && !painel.includes('id="aba-sorteios"') && !painel.includes('class="abas"'));
+  assert.ok(!fs.existsSync(path.join(destino, "public/sorteios-admin.js")));
+  assert.ok(!fs.existsSync(path.join(destino, "functions/api/sorteios.js")));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(destino, "publicar.json"))).sorteios_banco, "sorteios");
+});
+
+test("aparência só em sites do tipo pages", () => {
+  assert.throws(() => montarCom(com({ aparencia_painel: true, cloudflare: { ...BASE.cloudflare, tipo: "workers" } })), /tipo "pages"/);
+  assert.throws(() => montarCom(com({ aparencia_painel: 1 })), ConfigInvalida);
+});
+
+test("lista de fontes do painel é a mesma no montador e no servidor", async () => {
+  const { FONTES_PAINEL } = require("../scripts/montar.js");
+  const { FONTES_PAINEL: doServidor } = await import("../src/aparencia.js");
+  const servidor = Object.fromEntries(Object.entries(doServidor).filter(([, f]) => f.familia).map(([id, f]) => [id, { pasta: f.pasta, arquivo: f.arquivo }]));
+  assert.deepEqual(FONTES_PAINEL, servidor);
 });
