@@ -14,7 +14,7 @@
     "faixa_fundo": "#4c260a",
     "faixa_texto": "#ffffff"
   },
-  "sub_id": "site",
+  "sub_id": "sitedaily",
   "cloudflare": {
     "conta": "pessoal",
     "tipo": "pages",
