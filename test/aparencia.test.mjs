@@ -11,6 +11,7 @@ import {
   cssDaAparencia,
   escurecer,
   tituloEmHtml,
+  textoDoPasso,
   tratarAparenciaAdmin,
   tratarFoto,
   aplicarAparencia,
@@ -140,6 +141,13 @@ test("CSS: cores, cor escura calculada, fonte e alinhamento", () => {
   assert.ok(css.includes(".card > .label, .passos, .sorteio, .sorteio .label { text-align: left; }"));
   assert.ok(!css.includes("<") && !centro.includes("<"));
   assert.equal(escurecer("#ffffff"), "#d9d9d9");
+});
+
+test("passo 3 do Como funciona acompanha o botão, sem o emoji do começo", () => {
+  assert.equal(textoDoPasso("💰 Converter link"), "Converter link");
+  assert.equal(textoDoPasso("💰 Gerar link com desconto"), "Gerar link com desconto");
+  assert.equal(textoDoPasso("Converter link 🔗"), "Converter link 🔗");
+  assert.equal(textoDoPasso("🔥🔥"), "🔥🔥");
 });
 
 test("título: texto escapado, quebra de linha vira <br>", () => {
