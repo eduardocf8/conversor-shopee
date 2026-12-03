@@ -169,11 +169,14 @@ export function cssDaAparencia(dados) {
   } else {
     linhas.push(`.card > h1, #btn { font-family: ${PILHA_SISTEMA}; }`);
   }
-  if (dados.alinhamento !== "centro") {
-    const lado = dados.alinhamento === "esquerda" ? "left" : "right";
+  // O alinhamento vale para todos os textos do quadro: título, frase, rótulo do campo,
+  // "Como funciona?" e o quadro do sorteio (os campos e a caixa de autorização ficam como estão)
+  const lado = { esquerda: "left", centro: "center", direita: "right" }[dados.alinhamento];
+  if (lado !== "center") {
     const margem = lado === "left" ? "0 auto 14px 0" : "0 0 14px auto";
     linhas.push(`.card > .foto { margin: ${margem}; } .card > h1, .card > .sub { text-align: ${lado}; }`);
   }
+  linhas.push(`.card > .label, .passos, .sorteio, .sorteio .label { text-align: ${lado}; }`);
   return linhas.join("\n");
 }
 

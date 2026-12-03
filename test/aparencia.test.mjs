@@ -135,7 +135,9 @@ test("CSS: cores, cor escura calculada, fonte e alinhamento", () => {
   assert.ok(css.includes('font-family: "Playfair Display"'));
   assert.ok(css.includes("text-align: left"));
   const centro = cssDaAparencia(validarAparencia(valido()));
-  assert.ok(!centro.includes("text-align") && !centro.includes("@font-face"));
+  assert.ok(!centro.includes("@font-face") && !centro.includes(".card > h1, .card > .sub {"));
+  assert.ok(centro.includes(".card > .label, .passos, .sorteio, .sorteio .label { text-align: center; }"), "centro vale para todos os textos");
+  assert.ok(css.includes(".card > .label, .passos, .sorteio, .sorteio .label { text-align: left; }"));
   assert.ok(!css.includes("<") && !centro.includes("<"));
   assert.equal(escurecer("#ffffff"), "#d9d9d9");
 });
