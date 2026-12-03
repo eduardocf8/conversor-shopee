@@ -202,6 +202,12 @@ function comCabecalhos(resp, extras = {}) {
   return nova;
 }
 
+// Texto do botão para o "Como funciona?", sem o emoji do começo ("💰 Converter link" → "Converter link")
+export function textoDoPasso(textoBotao) {
+  const limpo = textoBotao.replace(/^[^\p{L}\p{N}]+/u, "").trim();
+  return limpo || textoBotao;
+}
+
 // Página inicial: aplica as escolhas do painel por cima da página publicada
 export async function aplicarAparencia(request, env, next) {
   const resp = await next();
@@ -234,6 +240,7 @@ export async function aplicarAparencia(request, env, next) {
     })
     .on(".card > .urgencia", { element: (el) => el.remove() })
     .on("#btn", { element: (el) => el.setInnerContent(dados.texto_botao) })
+    .on(".passos .passo-botao", { element: (el) => el.setInnerContent(textoDoPasso(dados.texto_botao)) })
     .on("img.foto", { element: (el) => (versao ? el.setAttribute("src", `/api/foto?v=${Number(versao)}`) : null) });
 
   const nova = comCabecalhos(reescrita.transform(resp), { "Cache-Control": "no-cache" });
