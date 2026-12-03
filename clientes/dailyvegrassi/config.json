@@ -1,6 +1,6 @@
 {
   "nome": "vegrassi",
-  "titulo": "Gerador de Links Shopee • vegrassi",
+  "titulo": "Gerador de Links Shopee • dailyvegrassi",
   "subtitulo": "Cupom exclusivo • cole seu link e ganhe desconto",
   "descricao": "Cole o link do produto da Shopee e ganhe o cupom exclusivo da vegrassi.",
   "texto_botao": "💰 Gerar link com desconto",
@@ -14,7 +14,7 @@
     "faixa_fundo": "#4c260a",
     "faixa_texto": "#ffffff"
   },
-  "sub_id": "site",
+  "sub_id": "sitedaily",
   "cloudflare": {
     "conta": "pessoal",
     "tipo": "pages",
