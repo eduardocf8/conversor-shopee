@@ -129,6 +129,7 @@ test("CSS: cores, cor escura calculada, fonte e alinhamento", () => {
   assert.ok(css.includes("--laranja: #8b2252;"));
   assert.ok(css.includes(`--laranja-escuro: ${escurecer("#8b2252")};`));
   assert.ok(css.includes("--fundo-pagina: #f7e4ec;"));
+  assert.ok(/--fundo: color-mix\(in srgb, #[0-9a-f]{6} 6%, #[0-9a-f]{6}\);/.test(css), "caixas do cartão num tom claro, não na cor da página");
   assert.ok(css.includes(".card { background: #fdf2f6; }"));
   assert.ok(css.includes('url("/fontes/painel/playfair-display-latin-700-normal.woff2")'));
   assert.ok(css.includes('font-family: "Playfair Display"'));

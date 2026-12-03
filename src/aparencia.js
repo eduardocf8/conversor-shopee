@@ -156,8 +156,10 @@ export const escaparHtml = (s) =>
 export function cssDaAparencia(dados) {
   const { principal, cartao, pagina } = dados.cores;
   const escura = escurecer(principal);
+  // --fundo pinta as caixas dentro do cartão (link gerado, sorteio): tom claro da cor principal,
+  // nunca a cor da página, que pode ser escura (ex: vegrassi)
   const linhas = [
-    `:root { --laranja: ${principal}; --laranja-escuro: ${escura}; --fundo: ${pagina}; --fundo-pagina: ${pagina}; --faixa-fundo: color-mix(in srgb, ${principal} 8%, ${cartao}); --faixa-texto: ${escura}; }`,
+    `:root { --laranja: ${principal}; --laranja-escuro: ${escura}; --fundo: color-mix(in srgb, ${principal} 6%, ${cartao}); --fundo-pagina: ${pagina}; --faixa-fundo: color-mix(in srgb, ${principal} 8%, ${cartao}); --faixa-texto: ${escura}; }`,
     `.card { background: ${cartao}; }`,
   ];
   const fonte = FONTES_PAINEL[dados.fonte];
