@@ -205,6 +205,27 @@
   .sorteio .escondido { display: none; }
   .sorteio .premio { font-size: 14px; font-weight: 600; margin-top: 4px; }
   .sorteio .sucesso { font-size: 15px; line-height: 1.5; text-align: center; padding: 8px 0; }
+  .sorteio .aceite-curto { display: none; }
+  /* Vários sorteios ao mesmo tempo: lista em que cada um abre ao tocar */
+  .sorteio.modo-lista { border: none; padding: 0; background: none; }
+  .modo-lista > h2 { font-size: 16px; margin-bottom: 4px; }
+  .modo-lista .item { border: 2px dashed var(--laranja); border-radius: 14px; background: var(--fundo); margin-top: 8px; }
+  .sorteio .item .cab { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 14px; font-size: 14px; font-weight: 400; color: var(--texto); background: none; border-radius: 12px; text-align: inherit; }
+  .item .cab .nome { flex: 1; min-width: 0; }
+  .item .cab b { display: block; color: var(--laranja-escuro); }
+  .item .cab small { display: block; font-size: 12px; color: var(--cinza); margin-top: 1px; }
+  .item .seta { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--laranja); color: #fff; display: grid; place-items: center; font-size: 12px; transition: transform .2s; }
+  .item.aberto .seta { transform: rotate(180deg); }
+  .item .corpo { padding: 0 14px 14px; }
+  .item .corpo .intro { font-size: 13px; margin: 0; }
+  .modo-lista .label { margin: 10px 0 4px; font-size: 13px; }
+  .modo-lista input { padding: 11px 13px; font-size: 14px; }
+  .modo-lista .ajuda { margin-top: 4px; }
+  .modo-lista .ajuda-whats { display: none; }
+  .modo-lista .aceite { margin-top: 10px; }
+  .modo-lista .aceite-longo { display: none; }
+  .modo-lista .aceite-curto { display: inline; }
+  .modo-lista button[type="submit"] { margin-top: 12px; padding: 12px; font-size: 15px; }
 
   /* Fonte do cliente (vazio = fonte padrão do sistema) */
 {{CSS_FONTE}}
@@ -280,11 +301,11 @@
 
         <label class="label" for="sWhats">WhatsApp com DDD</label>
         <input id="sWhats" name="whatsapp" inputmode="numeric" autocomplete="tel-national" maxlength="15" placeholder="(11) 91234-5678">
-        <div class="ajuda">É por ele que você recebe o aviso se ganhar.</div>
+        <div class="ajuda ajuda-whats">É por ele que você recebe o aviso se ganhar.</div>
 
         <div class="armadilha" aria-hidden="true"><input name="site" id="sSite" tabindex="-1" autocomplete="off"></div>
 
-        <label class="aceite"><input type="checkbox" id="sAceite"> Autorizo {{NOME}} a usar esses dados só para conferir a compra e falar comigo sobre este sorteio. Eles ficam guardados apenas até o resultado e depois são apagados.</label>
+        <label class="aceite"><input type="checkbox" id="sAceite"> <span class="aceite-longo">Autorizo {{NOME}} a usar esses dados só para conferir a compra e falar comigo sobre este sorteio. Eles ficam guardados apenas até o resultado e depois são apagados.</span><span class="aceite-curto">Autorizo {{NOME}} a usar esses dados só neste sorteio. Apago tudo depois do resultado.</span></label>
 
         <button type="submit" id="sBotao">Quero participar</button>
         <div class="erro" id="sErro"></div>

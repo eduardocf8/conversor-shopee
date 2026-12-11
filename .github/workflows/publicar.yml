@@ -91,7 +91,13 @@ jobs:
                 "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$NOME" \
                 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data-binary @-
             fi
+            # Sorteio do modo antigo passando para o painel: copia as inscrições ANTES de publicar
+            # (o sorteio já aparece no site novo) e DE NOVO depois (pega quem se inscreveu nesses
+            # segundos), conferindo que nenhuma ficou de fora. O banco antigo só é lido.
+            MIGRACAO=$(node -p 'require("./publicar.json").migracao ? "sim" : ""')
+            if [ -n "$MIGRACAO" ]; then node ../../scripts/migrar-sorteio.js publicar.json; fi
             npx wrangler pages deploy --project-name "$NOME" --branch main --commit-dirty=true
+            if [ -n "$MIGRACAO" ]; then node ../../scripts/migrar-sorteio.js publicar.json; fi
             echo "Endereço do site: https://$(npx wrangler pages project list --json | node ../../scripts/projeto-pages.js "$NOME" | cut -d, -f1)"
           else
             if [ -n "$BANCO" ]; then node ../../scripts/banco-sorteio.js ligar wrangler.jsonc "$BANCO" "$ID_BANCO"; fi

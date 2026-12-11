@@ -4,7 +4,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { tratarSorteiosPublico, tratarSorteiosAdmin, estadoDe, sorteioDaVez, validarSorteio } from "../src/sorteios.js";
+import { tratarSorteiosPublico, tratarSorteiosAdmin, estadoDe, sorteioDaVez, sorteiosDaVez, maximoDe, validarSorteio } from "../src/sorteios.js";
 
 function bancoD1() {
   const sqlite = new DatabaseSync(":memory:");
@@ -239,4 +239,80 @@ test("inscrição: validações e proteções iguais às do modo antigo", async 
 test("sem banco ligado: site esconde o quadro, painel avisa", async () => {
   assert.deepEqual(await publico({ SITE: "fulana" }), { estado: "nenhum" });
   assert.equal((await admin("listar", {}, { SITE: "fulana", SORTEIO_SENHA: SENHA })).status, 503);
+});
+
+// ---------- Vários sorteios ao mesmo tempo (sorteios_simultaneos) ----------
+
+const envVarios = (extra = {}) => envDe("fulana", { SORTEIOS_MAXIMO: 3, ...extra });
+
+test("máximo de sorteios: 1 por padrão, até 3, valores estranhos voltam para 1", () => {
+  assert.equal(maximoDe({}), 1);
+  assert.equal(maximoDe({ SORTEIOS_MAXIMO: 3 }), 3);
+  assert.equal(maximoDe({ SORTEIOS_MAXIMO: "2" }), 2);
+  assert.equal(maximoDe({ SORTEIOS_MAXIMO: 9 }), 1);
+  assert.equal(maximoDe({ SORTEIOS_MAXIMO: "abc" }), 1);
+});
+
+test("sorteios da vez: os que ainda não acabaram, por data de início; senão o último", () => {
+  const base = Date.now();
+  const agora = new Date(base).toISOString();
+  const s = (id, ini, fim, extra = {}) => ({ id, inicio: new Date(base + ini * MIN).toISOString(), fim: new Date(base + fim * MIN).toISOString(), ...extra });
+  const lista = [s(1, -100, 100), s(2, -50, 50), s(3, 10, 200), s(4, -300, -200), s(5, -10, 10, { apagado_em: "x" })];
+  assert.deepEqual(sorteiosDaVez(lista, agora, 3).map((x) => x.id), [1, 2, 3]);
+  assert.deepEqual(sorteiosDaVez(lista, agora, 2).map((x) => x.id), [1, 2]);
+  assert.deepEqual(sorteiosDaVez([s(4, -300, -200)], agora, 3).map((x) => x.id), [4]);
+});
+
+test("vários sorteios: o site recebe a lista e cada inscrição vai para o sorteio escolhido", async () => {
+  const env = envVarios();
+  assert.deepEqual(await publico(env), { estado: "nenhum" });
+  assert.equal((await criar({ nome: "Sorteio dezembro", inicio: em(-600), fim: em(6000) }, env)).status, 200);
+  assert.equal((await criar({ nome: "Sorteio 12/12", inicio: em(-60), fim: em(600), premio: "Kit de maquiagem" }, env)).status, 200);
+
+  const site = await publico(env);
+  assert.equal(site.estado, "lista");
+  assert.deepEqual(site.sorteios.map((x) => [x.nome, x.estado]), [["Sorteio dezembro", "aberto"], ["Sorteio 12/12", "aberto"]]);
+  const [dez, doze] = site.sorteios;
+
+  const semEscolher = await inscrever(VALIDO, env);
+  assert.equal(semEscolher.status, 400, "com dois abertos, precisa dizer qual");
+
+  assert.equal((await inscrever({ ...VALIDO, sorteio: doze.id }, env)).status, 200);
+  assert.equal((await inscrever({ ...VALIDO, sorteio: doze.id }, env)).status, 409, "repetido no mesmo sorteio");
+  assert.equal((await inscrever({ ...VALIDO, sorteio: dez.id }, env)).status, 200, "o mesmo pedido pode entrar no outro sorteio");
+  assert.equal((await inscrever({ ...VALIDO, sorteio: 999 }, env)).status, 409, "sorteio que não existe");
+
+  const { corpo } = await admin("listar", {}, env);
+  assert.equal(corpo.maximo, 3);
+  const contagem = Object.fromEntries(corpo.sorteios.map((x) => [x.nome, [x.inscricoes, x.da_vez]]));
+  assert.deepEqual(contagem, { "Sorteio dezembro": [1, true], "Sorteio 12/12": [1, true] });
+});
+
+test("vários sorteios: com um só aberto, a inscrição sem escolher vai para ele", async () => {
+  const env = envVarios();
+  await criar({ nome: "Dezembro", inicio: em(-60), fim: em(600) }, env);
+  await criar({ nome: "Janeiro", inicio: em(700), fim: em(1200) }, env);
+  const site = await publico(env);
+  assert.deepEqual(site.sorteios.map((x) => x.estado), ["aberto", "agendado"]);
+  assert.equal((await inscrever(VALIDO, env)).status, 200);
+  const janeiro = site.sorteios[1].id;
+  assert.equal((await inscrever({ ...VALIDO, pedido: "251201EFGH5678", sorteio: janeiro }, env)).status, 409, "agendado ainda não aceita");
+});
+
+test("vários sorteios: até 3 ao mesmo tempo; o 4º é recusado com a regra clara", async () => {
+  const env = envVarios();
+  for (const nome of ["A", "B", "C"]) assert.equal((await criar({ nome, inicio: em(-60), fim: em(600) }, env)).status, 200);
+  const quarto = await criar({ nome: "D", inicio: em(-30), fim: em(300) }, env);
+  assert.equal(quarto.status, 409);
+  assert.match(quarto.corpo.erro, /no máximo 3 sorteios ao mesmo tempo/);
+  assert.match(quarto.corpo.erro, /"A"/);
+  assert.equal((await criar({ nome: "D", inicio: em(600), fim: em(900) }, env)).status, 200, "depois que acabam, pode");
+});
+
+test("sem SORTEIOS_MAXIMO o site continua no modo de um sorteio só", async () => {
+  await criar({ nome: "Dezembro", inicio: em(-60), fim: em(600) });
+  const site = await publico();
+  assert.equal(site.estado, "aberto");
+  assert.equal(site.nome, "Dezembro");
+  assert.equal((await admin("listar")).corpo.maximo, 1);
 });

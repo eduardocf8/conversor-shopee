@@ -32,7 +32,7 @@ const tentativas = { inscricao: new Map() };
 
 // ---------- Banco ----------
 
-const TABELAS = [
+export const TABELAS = [
   `CREATE TABLE IF NOT EXISTS sorteios (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     site TEXT NOT NULL,
@@ -91,6 +91,29 @@ export function sorteioDaVez(lista, agora) {
   return passados[0] || null;
 }
 
+// Quantos sorteios o site pode ter ao mesmo tempo (SORTEIOS_MAXIMO vem do código gerado; 1 a 3)
+export function maximoDe(env) {
+  const n = Number(env.SORTEIOS_MAXIMO);
+  return Number.isInteger(n) && n >= 1 && n <= 3 ? n : 1;
+}
+
+// Com mais de um sorteio por vez: os que estão acontecendo e os agendados, em ordem de abertura
+// (até o máximo); sem nenhum, o último que terminou. Com um só, o mesmo de sorteioDaVez.
+export function sorteiosDaVez(lista, agora, maximo = 1) {
+  if (maximo <= 1) {
+    const s = sorteioDaVez(lista, agora);
+    return s ? [s] : [];
+  }
+  const vivos = lista.filter((s) => !s.apagado_em);
+  const ativos = vivos
+    .filter((s) => agora < fimEfetivo(s))
+    .sort((a, b) => (a.inicio < b.inicio ? -1 : a.inicio > b.inicio ? 1 : a.id - b.id))
+    .slice(0, maximo);
+  if (ativos.length) return ativos;
+  const s = sorteioDaVez(vivos, agora);
+  return s ? [s] : [];
+}
+
 function seCruzam(a, b) {
   return a.inicio < fimEfetivo(b) && b.inicio < fimEfetivo(a);
 }
@@ -140,10 +163,28 @@ export async function tratarSorteiosPublico(request, env) {
   return responder(405, { erro: "Método não permitido" }, { Allow: "GET, POST" });
 }
 
+const paraSite = (s, agora) => ({
+  id: s.id,
+  estado: estadoDe(s, agora),
+  nome: s.nome,
+  inicio: s.inicio,
+  fim: fimEfetivo(s),
+  premio: s.premio,
+  regulamento: s.regulamento,
+});
+
 async function mostrarSorteioDaVez(env) {
   await garantirTabelas(env.SORTEIOS_DB);
   const agora = new Date().toISOString();
-  const s = sorteioDaVez(await listarDoSite(env.SORTEIOS_DB, env.SITE), agora);
+  const lista = await listarDoSite(env.SORTEIOS_DB, env.SITE);
+  const maximo = maximoDe(env);
+  if (maximo > 1) {
+    // Vários sorteios: a página mostra uma lista que abre um de cada vez
+    const daVez = sorteiosDaVez(lista, agora, maximo);
+    if (!daVez.length) return responder(200, { estado: "nenhum" });
+    return responder(200, { estado: "lista", sorteios: daVez.map((s) => paraSite(s, agora)) });
+  }
+  const s = sorteioDaVez(lista, agora);
   if (!s) return responder(200, { estado: "nenhum" });
   return responder(200, {
     estado: estadoDe(s, agora),
@@ -186,7 +227,18 @@ async function inscrever(request, env) {
   try {
     await garantirTabelas(db);
     const agora = new Date().toISOString();
-    const s = sorteioDaVez(await listarDoSite(db, env.SITE), agora);
+    const lista = await listarDoSite(db, env.SITE);
+    let s;
+    if (corpo.sorteio !== undefined && corpo.sorteio !== null) {
+      // A página diz em qual sorteio é a inscrição (sites com mais de um sorteio por vez)
+      s = lista.find((x) => x.id === corpo.sorteio && !x.apagado_em);
+    } else if (maximoDe(env) > 1) {
+      const abertos = lista.filter((x) => estadoDe(x, agora) === "aberto");
+      if (abertos.length > 1) return responder(400, { erro: "Escolha o sorteio e tente de novo." });
+      s = abertos[0];
+    } else {
+      s = sorteioDaVez(lista, agora);
+    }
     if (!s || estadoDe(s, agora) !== "aberto") {
       return responder(409, { erro: "As inscrições não estão abertas agora." });
     }
@@ -227,9 +279,11 @@ export async function tratarSorteiosAdmin(request, env) {
       .bind(site)
       .all();
     const totais = new Map((results || []).map((r) => [r.sorteio_id, Number(r.total)]));
-    const daVez = sorteioDaVez(lista, agora);
+    const maximo = maximoDe(env);
+    const daVez = new Set(sorteiosDaVez(lista, agora, maximo).map((s) => s.id));
     return responder(200, {
       agora,
+      maximo,
       sorteios: lista
         .map((s) => ({
           id: s.id,
@@ -241,7 +295,7 @@ export async function tratarSorteiosAdmin(request, env) {
           regulamento: s.regulamento,
           estado: estadoDe(s, agora),
           inscricoes: totais.get(s.id) || 0,
-          da_vez: Boolean(daVez && daVez.id === s.id),
+          da_vez: daVez.has(s.id),
         }))
         .reverse(),
     });
@@ -256,9 +310,14 @@ export async function tratarSorteiosAdmin(request, env) {
       if (!existente || existente.apagado_em) return responder(404, { erro: "Sorteio não encontrado." });
     }
     const novo = { ...dados, encerrado_em: existente ? existente.encerrado_em : null };
-    const conflito = (await listarDoSite(db, site)).find((s) => !s.apagado_em && (!existente || s.id !== existente.id) && seCruzam(novo, s));
-    if (conflito) {
-      return responder(409, { erro: `Esse período se cruza com o sorteio "${conflito.nome}". Só pode haver um sorteio aberto por vez.` });
+    const maximo = maximoDe(env);
+    const conflitos = (await listarDoSite(db, site)).filter((s) => !s.apagado_em && (!existente || s.id !== existente.id) && seCruzam(novo, s));
+    if (conflitos.length >= maximo) {
+      if (maximo === 1) {
+        return responder(409, { erro: `Esse período se cruza com o sorteio "${conflitos[0].nome}". Só pode haver um sorteio aberto por vez.` });
+      }
+      const nomes = conflitos.map((s) => `"${s.nome}"`).join(", ");
+      return responder(409, { erro: `Esse período se cruza com ${nomes}. Dá para ter no máximo ${maximo} sorteios ao mesmo tempo.` });
     }
     if (existente) {
       await db
