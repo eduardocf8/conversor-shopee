@@ -89,6 +89,26 @@ function cor(valor, campo) {
   return valor.toLowerCase();
 }
 
+// "Como funciona?" (parte de baixo do site): título e até 4 passos; passo vazio sai do site.
+// Sem nada salvo (null), o site fica com os textos publicados e o passo 3 segue o botão.
+export const PASSOS_MAXIMO = 4;
+function lerComoFunciona(cf) {
+  if (cf === undefined || cf === null) return null;
+  if (typeof cf !== "object" || Array.isArray(cf) || !Array.isArray(cf.passos) || cf.passos.length !== PASSOS_MAXIMO) {
+    throw new Invalido("Dados inválidos em \"Como funciona\".");
+  }
+  const titulo = texto(cf.titulo, "Título do Como funciona", 1, 60);
+  const passos = cf.passos.map((p, i) => texto(p ?? "", `Passo ${i + 1}`, 0, 100));
+  if (!passos.some(Boolean)) throw new Invalido("Escreva pelo menos um passo em \"Como funciona\".");
+  return { titulo, passos };
+}
+
+// Conteúdo do quadro "Como funciona?" com os passos preenchidos, numerados em ordem (1️⃣ 2️⃣ ...)
+export function passosEmHtml(cf) {
+  const linhas = cf.passos.filter(Boolean).map((p, i) => `${i + 1}\uFE0F\u20E3 ${escaparHtml(p)}`);
+  return `\n      <h3>${escaparHtml(cf.titulo)}</h3>\n      ${linhas.join("<br>\n      ")}\n    `;
+}
+
 export function validarAparencia(d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) throw new Invalido("Dados inválidos.");
   const cores = d.cores && typeof d.cores === "object" ? d.cores : {};
@@ -99,6 +119,7 @@ export function validarAparencia(d) {
     texto_botao: texto(d.texto_botao, "Texto do botão", 1, 40),
     faixa,
     texto_faixa: texto(d.texto_faixa ?? "", "Faixa de cupons", faixa ? 1 : 0, 80),
+    como_funciona: lerComoFunciona(d.como_funciona),
     alinhamento: ALINHAMENTOS.includes(d.alinhamento) ? d.alinhamento : null,
     fonte: Object.prototype.hasOwnProperty.call(FONTES_PAINEL, d.fonte) ? d.fonte : null,
     cores: {
@@ -210,10 +231,21 @@ export function textoDoPasso(textoBotao) {
 
 // Página inicial: aplica as escolhas do painel por cima da página publicada
 export async function aplicarAparencia(request, env, next) {
-  const resp = await next();
+  const comPainel = request.method === "GET" && env.SORTEIOS_DB && env.SITE;
+  // Com o painel, a página nunca responde "não mudou" (304): o arquivo publicado é o mesmo, mas a
+  // aparência salva pode ter mudado. Sem isso, quem abriu o site antes de a dona salvar pela primeira
+  // vez continuava vendo a página antiga guardada no navegador.
+  let pedido = request;
+  if (comPainel) {
+    pedido = new Request(request);
+    pedido.headers.delete("If-None-Match");
+    pedido.headers.delete("If-Modified-Since");
+  }
+  const resp = await next(pedido);
   const ehHtml = (resp.headers.get("content-type") || "").includes("text/html");
   if (request.method !== "GET" || resp.status !== 200 || !ehHtml) return resp;
-  if (!env.SORTEIOS_DB || !env.SITE || typeof HTMLRewriter === "undefined") return comCabecalhos(resp);
+  if (!comPainel) return comCabecalhos(resp);
+  if (typeof HTMLRewriter === "undefined") return semValidador(comCabecalhos(resp, { "Cache-Control": "no-cache" }));
 
   let escolha = null;
   try {
@@ -222,7 +254,7 @@ export async function aplicarAparencia(request, env, next) {
     // Tabela ainda não criada, banco fora do ar ou dado estranho: a página sai como foi publicada
     escolha = null;
   }
-  if (!escolha) return comCabecalhos(resp);
+  if (!escolha) return semValidador(comCabecalhos(resp, { "Cache-Control": "no-cache" }));
 
   const { dados, versao } = escolha;
   const faixaHtml = dados.faixa ? `<div class="urgencia">${escaparHtml(dados.texto_faixa)}</div>` : "";
@@ -240,12 +272,17 @@ export async function aplicarAparencia(request, env, next) {
     })
     .on(".card > .urgencia", { element: (el) => el.remove() })
     .on("#btn", { element: (el) => el.setInnerContent(dados.texto_botao) })
-    .on(".passos .passo-botao", { element: (el) => el.setInnerContent(textoDoPasso(dados.texto_botao)) })
+    .on(".passos", { element: (el) => (dados.como_funciona ? el.setInnerContent(passosEmHtml(dados.como_funciona), { html: true }) : null) })
+    .on(".passos .passo-botao", { element: (el) => (dados.como_funciona ? null : el.setInnerContent(textoDoPasso(dados.texto_botao))) })
     .on("img.foto", { element: (el) => (versao ? el.setAttribute("src", `/api/foto?v=${Number(versao)}`) : null) });
 
-  const nova = comCabecalhos(reescrita.transform(resp), { "Cache-Control": "no-cache" });
-  nova.headers.delete("ETag");
-  return nova;
+  return semValidador(comCabecalhos(reescrita.transform(resp), { "Cache-Control": "no-cache" }));
+}
+
+function semValidador(resp) {
+  resp.headers.delete("ETag");
+  resp.headers.delete("Last-Modified");
+  return resp;
 }
 
 // ---------- Foto: GET /api/foto?v=<versão>[&tipo=original] ----------

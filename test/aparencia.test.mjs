@@ -16,6 +16,7 @@ import {
   tratarFoto,
   aplicarAparencia,
   CABECALHOS_SITE,
+  passosEmHtml,
 } from "../src/aparencia.js";
 
 function bancoD1() {
@@ -235,4 +236,57 @@ test("painel: senha errada, senha antiga (SORTEIO_SENHA), sem senha e ação des
   assert.equal((await admin("pular")).status, 400);
   const get = await tratarAparenciaAdmin(req("/api/aparencia-admin", null, { metodo: "GET" }), envDe());
   assert.equal(get.status, 405);
+});
+
+// ---------- Como funciona ----------
+
+const CF = { titulo: "💡 Como pegar seu desconto", passos: ["Copie o link", "", "Toque em <b>Converter</b>", "Finalize a compra"] };
+
+test("como funciona: opcional, limpo e conferido", () => {
+  assert.equal(validarAparencia(valido()).como_funciona, null, "sem o campo, fica o texto publicado");
+  const d = validarAparencia(valido({ como_funciona: { titulo: "  Passo a passo ", passos: [" Um ", "", "Três", ""] } }));
+  assert.deepEqual(d.como_funciona, { titulo: "Passo a passo", passos: ["Um", "", "Três", ""] });
+  const ruins = [
+    { titulo: "", passos: ["a", "b", "c", "d"] },
+    { titulo: "x".repeat(61), passos: ["a", "b", "c", "d"] },
+    { titulo: "T", passos: ["", "", "", ""] },
+    { titulo: "T", passos: ["a", "b", "c"] },
+    { titulo: "T", passos: ["a", "b\nc", "d", "e"] },
+    { titulo: "T", passos: ["a", "x".repeat(101), "c", "d"] },
+    { titulo: "T", passos: [1, "b", "c", "d"] },
+    "texto",
+    [],
+  ];
+  for (const cf of ruins) assert.throws(() => validarAparencia(valido({ como_funciona: cf })), undefined, JSON.stringify(cf));
+});
+
+test("como funciona: passos vazios saem, números seguem a ordem e o texto é escapado", () => {
+  const html = passosEmHtml(CF);
+  assert.ok(html.includes("<h3>💡 Como pegar seu desconto</h3>"));
+  assert.ok(html.includes("1️⃣ Copie o link<br>"));
+  assert.ok(html.includes("2️⃣ Toque em &lt;b&gt;Converter&lt;/b&gt;<br>"));
+  assert.ok(html.includes("3️⃣ Finalize a compra"));
+  assert.ok(!html.includes("4️⃣"));
+});
+
+test("como funciona: salvo no painel e lido de volta", async () => {
+  assert.equal((await admin("salvar", { dados: valido({ como_funciona: CF }) })).status, 200);
+  assert.deepEqual((await admin("ler")).corpo.dados.como_funciona, CF);
+  assert.equal((await admin("salvar", { dados: valido({ como_funciona: { ...CF, passos: ["", "", "", ""] } }) })).status, 400);
+});
+
+test("página com painel: nunca responde 304 nem manda validador (a aparência salva pode mudar)", async () => {
+  const html = "<html><head><title>X</title></head><body></body></html>";
+  let recebido = null;
+  const proxima = async (pedido) => {
+    recebido = pedido;
+    return new Response(html, { headers: { "content-type": "text/html", ETag: '"abc"', "Last-Modified": "Wed, 01 Dec 2026 00:00:00 GMT" } });
+  };
+  const pedido = new Request("https://fulana.pages.dev/", { headers: { "If-None-Match": '"abc"', "If-Modified-Since": "Wed, 01 Dec 2026 00:00:00 GMT" } });
+  const resp = await aplicarAparencia(pedido, envDe(), proxima);
+  assert.equal(recebido.headers.get("If-None-Match"), null);
+  assert.equal(recebido.headers.get("If-Modified-Since"), null);
+  assert.equal(resp.headers.get("ETag"), null);
+  assert.equal(resp.headers.get("Last-Modified"), null);
+  assert.equal(resp.headers.get("Cache-Control"), "no-cache");
 });

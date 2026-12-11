@@ -229,6 +229,8 @@ O cliente muda sozinho, em `https://<endereço do site>/painel` (aba **Aparênci
   enviar.
 - **Textos:** título (com até uma quebra de linha), frase embaixo do título, texto do botão e faixa de cupons
   (liga, desliga e muda o texto).
+- **Como funciona:** o título e os 4 passos da parte de baixo do site. Os números entram sozinhos; passo vazio sai
+  do site. Enquanto o cliente não mexer no passo 3, ele acompanha o texto do botão.
 - **Alinhamento** da foto, do título e da frase: esquerda, centro ou direita.
 - **Cores:** 8 combinações prontas ou cada cor à mão (principal, cartão e página). O painel avisa quando o texto
   fica difícil de ler.

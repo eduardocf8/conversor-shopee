@@ -312,7 +312,7 @@ function aparenciaPadrao(config) {
 function gerarFuncoesAparencia(config) {
   const cabecalho = `// Gerado por scripts/montar.js — não edite à mão.\nconst SITE = ${JSON.stringify(config.cloudflare.nome_projeto)};\n`;
   return {
-    "index.js": `${cabecalho}import { aplicarAparencia } from "../../../src/aparencia.js";\n\nexport const onRequest = (contexto) => aplicarAparencia(contexto.request, { ...contexto.env, SITE }, () => contexto.next());\n`,
+    "index.js": `${cabecalho}import { aplicarAparencia } from "../../../src/aparencia.js";\n\nexport const onRequest = (contexto) => aplicarAparencia(contexto.request, { ...contexto.env, SITE }, (pedido) => contexto.next(pedido));\n`,
     "api/foto.js": `${cabecalho}import { tratarFoto } from "../../../../src/aparencia.js";\n\nexport const onRequest = ({ request, env }) => tratarFoto(request, { ...env, SITE });\n`,
     "api/aparencia-admin.js": `${cabecalho}const PADRAO = ${JSON.stringify(aparenciaPadrao(config))};\nimport { tratarAparenciaAdmin } from "../../../../src/aparencia.js";\n\nexport const onRequest = ({ request, env }) => tratarAparenciaAdmin(request, { ...env, SITE, PADRAO });\n`,
   };

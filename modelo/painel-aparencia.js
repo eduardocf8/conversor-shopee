@@ -17,6 +17,14 @@
   const MAXIMO_ORIGINAL = 650 * 1024;
   const ZOOM_MAXIMO = 4;
 
+  // Textos publicados do "Como funciona?" (modelo/index.html); o passo 3 segue o botão
+  const CF_TITULO = "📋 Como funciona?";
+  const CF_PASSOS = ["Copie o link do produto na Shopee", "Cole o link no campo acima", null, "Abra o produto — o cupom aparece no carrinho"];
+  const semEmoji = (t) => t.replace(/^[^\p{L}\p{N}]+/u, "").trim() || t;
+  const passoDoBotao = (botao) => `Clique em "${semEmoji(botao)}"`;
+  const comoFuncionaPadrao = (botao) => ({ titulo: CF_TITULO, passos: CF_PASSOS.map((p) => p ?? passoDoBotao(botao)) });
+  let botaoAnterior = "";
+
   let padrao = null;
   let fontes = [];
   const estado = { dados: null, foto: { bmp: null, zoom: 1, cx: 0, cy: 0, alterada: false } };
@@ -236,6 +244,7 @@
       texto_botao: $("aBotao").value,
       faixa: $("aFaixa").checked,
       texto_faixa: $("aTextoFaixa").value,
+      como_funciona: { titulo: $("cfTitulo").value, passos: [1, 2, 3, 4].map((n) => $(`cfPasso${n}`).value) },
       alinhamento: estado.dados.alinhamento,
       fonte: estado.dados.fonte,
       cores: { principal: $("corPrincipal").value, cartao: $("corCartao").value, pagina: $("corPagina").value },
@@ -249,6 +258,10 @@
     $("aBotao").value = d.texto_botao;
     $("aFaixa").checked = d.faixa;
     $("aTextoFaixa").value = d.texto_faixa;
+    const cf = d.como_funciona || comoFuncionaPadrao(d.texto_botao);
+    $("cfTitulo").value = cf.titulo;
+    cf.passos.forEach((p, i) => ($(`cfPasso${i + 1}`).value = p));
+    botaoAnterior = d.texto_botao;
     $("corPrincipal").value = d.cores.principal;
     $("corCartao").value = d.cores.cartao;
     $("corPagina").value = d.cores.pagina;
@@ -272,7 +285,12 @@
     atualizarPrevias();
   }
 
-  for (const id of ["aTitulo", "aSub", "aBotao", "aTextoFaixa", "corPrincipal", "corCartao", "corPagina"]) $(id).addEventListener("input", atualizarTudo);
+  // Passo 3 acompanha o botão enquanto ainda for o texto automático
+  $("aBotao").addEventListener("input", () => {
+    if ($("cfPasso3").value === passoDoBotao(botaoAnterior)) $("cfPasso3").value = passoDoBotao($("aBotao").value);
+    botaoAnterior = $("aBotao").value;
+  });
+  for (const id of ["aTitulo", "aSub", "aBotao", "aTextoFaixa", "cfTitulo", "cfPasso1", "cfPasso2", "cfPasso3", "cfPasso4", "corPrincipal", "corCartao", "corPagina"]) $(id).addEventListener("input", atualizarTudo);
   $("aFaixa").addEventListener("change", atualizarTudo);
   for (const b of document.querySelectorAll("#alinhamento button")) {
     b.addEventListener("click", () => {
