@@ -87,9 +87,26 @@ function linha(rotulo, valor) {
   return div;
 }
 
-function desenharAtual(s) {
-  const card = $("atual");
-  card.replaceChildren();
+// Um quadro para cada sorteio da vez (até 3 nos sites com vários sorteios ao mesmo tempo)
+function desenharAtuais(lista) {
+  const area = $("atuais");
+  area.replaceChildren();
+  if (!lista.length) {
+    const card = document.createElement("div");
+    card.className = "card";
+    area.append(card);
+    desenharAtual(card, null);
+    return;
+  }
+  for (const s of lista) {
+    const card = document.createElement("div");
+    card.className = "card";
+    area.append(card);
+    desenharAtual(card, s);
+  }
+}
+
+function desenharAtual(card, s) {
   if (!s) {
     const p = document.createElement("p");
     p.className = "vazio";
@@ -191,9 +208,12 @@ async function carregar() {
   const dados = await resp.json().catch(() => ({}));
   if (!resp.ok) throw new Error(dados.erro || "Não consegui entrar.");
   sorteios = dados.sorteios;
-  const daVez = sorteios.find((s) => s.da_vez && s.estado !== "apagado");
-  desenharAtual(daVez);
-  desenharAnteriores(sorteios.filter((s) => s !== daVez));
+  const daVez = sorteios.filter((s) => s.da_vez && s.estado !== "apagado").sort((a, b) => (a.inicio < b.inicio ? -1 : 1));
+  desenharAtuais(daVez);
+  desenharAnteriores(sorteios.filter((s) => !daVez.includes(s)));
+  if (dados.maximo > 1) {
+    $("regraSorteios").textContent = `Dá para ter até ${dados.maximo} sorteios ao mesmo tempo, cada um com a própria planilha. Os anteriores continuam guardados até você apagar.`;
+  }
 }
 
 abasPainel.push({ nome: "sorteios", carregar });

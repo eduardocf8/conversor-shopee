@@ -156,6 +156,8 @@ if (sorteioForm) {
           whatsapp: whatsLimpo(),
           aceite: campoAceite.checked,
           site: document.getElementById("sSite").value,
+          // Vários sorteios ao mesmo tempo: em qual deles é a inscrição
+          ...(sorteioForm.dataset.sorteio ? { sorteio: Number(sorteioForm.dataset.sorteio) } : {}),
         }),
       });
       const dados = await resp.json();
@@ -166,6 +168,13 @@ if (sorteioForm) {
         const sucesso = document.createElement("p");
         sucesso.className = "sucesso";
         sucesso.textContent = `Pronto! O pedido ${dados.pedido || pedidoLimpo()} está participando do sorteio. Boa sorte! 🍀`;
+        if (sorteioForm.dataset.sorteio) {
+          // Lista de sorteios: o formulário continua servindo para os outros sorteios
+          sorteioForm.dispatchEvent(new CustomEvent("inscrito", { detail: sucesso }));
+          botaoSorteio.disabled = false;
+          botaoSorteio.textContent = textoOriginal;
+          return;
+        }
         sorteioForm.replaceWith(sucesso);
         return;
       }
@@ -193,9 +202,115 @@ if (sorteioPainel) {
     encerrado: () => ["Inscrições encerradas", "O resultado sai no meu Instagram. Fique de olho!"],
   };
 
+  // "31/12" quando fecha às 23:59; senão "12/12 às 18:00"
+  const ate = (iso) => {
+    const d = new Date(iso);
+    return d.getHours() === 23 && d.getMinutes() === 59 ? d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : dataHora(iso);
+  };
+  const resumos = {
+    aberto: (s) => `${s.premio ? `Prêmio: ${s.premio} · ` : ""}até ${ate(s.fim)}`,
+    agendado: (s) => `${s.premio ? `Prêmio: ${s.premio} · ` : ""}abre ${dataHora(s.inicio)}`,
+    pausado: () => "Inscrições pausadas",
+    encerrado: () => "Encerrado · resultado no meu Instagram",
+  };
+  const avisos = {
+    agendado: (s) => `As inscrições abrem em ${dataHora(s.inicio)}. Depois da sua compra, volte aqui para registrar o pedido.`,
+    pausado: () => "As inscrições voltam em breve. Fique de olho no meu Instagram.",
+    encerrado: () => "O resultado sai no meu Instagram. Fique de olho!",
+  };
+
+  // Vários sorteios: uma lista enxuta; cada sorteio abre ao tocar (um de cada vez)
+  function montarLista(lista) {
+    const form = document.getElementById("sorteioForm");
+    const campoPedido = document.getElementById("sPedido");
+    sorteioPainel.classList.add("modo-lista");
+    for (const id of ["spSelo", "spTexto", "spPremio", "spRegulamento"]) document.getElementById(id).remove();
+    document.getElementById("spTitulo").textContent = "🎁 Comprou pelo meu link? Participe!";
+    document.getElementById("sNome").placeholder = "Seu nome e sobrenome";
+    document.querySelector('label[for="sPedido"]').textContent = "ID do pedido";
+    campoPedido.nextElementSibling.textContent = "Shopee → Eu → Minhas compras → toque no pedido.";
+
+    const inscritos = new Map(); // sorteio -> mensagem de sucesso
+    const itens = [];
+    function abrir(alvo) {
+      for (const it of itens) {
+        const abre = it === alvo && !it.el.classList.contains("aberto");
+        it.el.classList.toggle("aberto", abre);
+        it.cab.setAttribute("aria-expanded", String(abre));
+        it.corpo.classList.toggle("escondido", !abre);
+        if (abre && it.s.estado === "aberto") {
+          document.getElementById("sErro").classList.remove("mostrar");
+          form.dataset.sorteio = String(it.s.id);
+          if (inscritos.has(it.s.id)) {
+            form.classList.add("escondido");
+          } else {
+            campoPedido.value = "";
+            it.corpo.prepend(form);
+            form.classList.remove("escondido");
+          }
+        }
+      }
+    }
+    form.addEventListener("inscrito", (e) => {
+      const it = itens.find((x) => String(x.s.id) === form.dataset.sorteio);
+      if (!it) return;
+      inscritos.set(it.s.id, e.detail);
+      form.classList.add("escondido");
+      it.corpo.prepend(e.detail);
+    });
+
+    for (const s of lista) {
+      if (!resumos[s.estado]) continue;
+      const el = document.createElement("div");
+      el.className = "item";
+      const cab = document.createElement("button");
+      cab.type = "button";
+      cab.className = "cab";
+      cab.setAttribute("aria-expanded", "false");
+      const nome = document.createElement("span");
+      nome.className = "nome";
+      const b = document.createElement("b");
+      b.textContent = s.nome;
+      const small = document.createElement("small");
+      small.textContent = resumos[s.estado](s);
+      nome.append(b, small);
+      const seta = document.createElement("span");
+      seta.className = "seta";
+      seta.setAttribute("aria-hidden", "true");
+      seta.textContent = "▼";
+      cab.append(nome, seta);
+      const corpo = document.createElement("div");
+      corpo.className = "corpo escondido";
+      if (avisos[s.estado]) {
+        const p = document.createElement("p");
+        p.className = "intro";
+        p.textContent = avisos[s.estado](s);
+        corpo.append(p);
+      }
+      if (s.regulamento && /^https:\/\//.test(s.regulamento) && s.estado !== "encerrado") {
+        const a = document.createElement("a");
+        a.className = "regras";
+        a.href = s.regulamento;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = "Ver o regulamento";
+        corpo.append(a);
+      }
+      el.append(cab, corpo);
+      const item = { s, el, cab, corpo };
+      cab.addEventListener("click", () => abrir(item));
+      itens.push(item);
+      sorteioPainel.append(el);
+    }
+    if (!itens.length) return;
+    sorteioPainel.classList.remove("escondido");
+    if (itens.length === 1) abrir(itens[0]);
+  }
+
   fetch("/api/sorteios")
     .then((r) => (r.ok ? r.json() : null))
     .then((s) => {
+      if (s && s.estado === "lista" && Array.isArray(s.sorteios)) return montarLista(s.sorteios);
       if (!s || !textos[s.estado]) return; // nenhum sorteio: o quadro fica escondido
       const [titulo, texto] = textos[s.estado](s);
       document.getElementById("spSelo").textContent = `🎁 ${String(s.nome).toUpperCase()}`;

@@ -392,3 +392,47 @@ test("lista de fontes do painel é a mesma no montador e no servidor", async () 
   const servidor = Object.fromEntries(Object.entries(doServidor).filter(([, f]) => f.familia).map(([id, f]) => [id, { pasta: f.pasta, arquivo: f.arquivo }]));
   assert.deepEqual(FONTES_PAINEL, servidor);
 });
+
+// ---------- Vários sorteios e cópia do sorteio antigo (site da vegrassi) ----------
+
+const PAGES = (nome = "fulana") => ({ nome, sorteio_painel: true, cloudflare: { ...BASE.cloudflare, tipo: "pages", nome_projeto: nome } });
+const MIGRAR = { banco: "sorteio-fulana-dezembro", nome: "Sorteio dezembro", inicio: "2026-12-01T00:00-03:00", fim: "2026-12-31T23:59-03:00" };
+
+test("sorteios_simultaneos: só com mais de 1 o código ganha SORTEIOS_MAXIMO", () => {
+  const ler = (destino, arquivo) => fs.readFileSync(path.join(destino, "functions/api", arquivo), "utf8");
+  const um = montarCom(com(PAGES()));
+  for (const arquivo of ["sorteios.js", "sorteios-admin.js"]) assert.ok(!ler(um.destino, arquivo).includes("SORTEIOS_MAXIMO"), arquivo);
+  const tres = montarCom(com({ ...PAGES(), sorteios_simultaneos: 3 }));
+  for (const arquivo of ["sorteios.js", "sorteios-admin.js"]) {
+    const codigo = ler(tres.destino, arquivo);
+    assert.ok(codigo.includes("const SORTEIOS_MAXIMO = 3;") && codigo.includes("SITE, SORTEIOS_MAXIMO }"), arquivo);
+  }
+  for (const valor of [0, 4, 2.5, "3"]) assert.throws(() => montarCom(com({ ...PAGES(), sorteios_simultaneos: valor })), ConfigInvalida, String(valor));
+  assert.throws(() => montarCom(com({ sorteios_simultaneos: 2 })), /sorteio_painel/);
+});
+
+test("migrar_sorteio: vai pro publicar.json com as datas em UTC", () => {
+  const { destino } = montarCom(com({ ...PAGES(), migrar_sorteio: MIGRAR }));
+  const pub = JSON.parse(fs.readFileSync(path.join(destino, "publicar.json")));
+  assert.deepEqual(pub.migracao, {
+    banco_antigo: "sorteio-fulana-dezembro",
+    site: "fulana",
+    nome: "Sorteio dezembro",
+    inicio: "2026-12-01T03:00:00.000Z",
+    fim: "2027-01-01T02:59:00.000Z",
+  });
+  const sem = montarCom(com(PAGES()));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(sem.destino, "publicar.json"))).migracao, undefined);
+});
+
+test("migrar_sorteio: validações", () => {
+  const tenta = (m, extra = {}) => () => montarCom(com({ ...PAGES(), ...extra, migrar_sorteio: { ...MIGRAR, ...m } }));
+  assert.throws(tenta({ banco: "sorteios" }), ConfigInvalida, "banco precisa começar com sorteio-");
+  assert.throws(tenta({ banco: "sorteio-X;DROP" }), ConfigInvalida);
+  assert.throws(tenta({ inicio: "2026-12-01T00:00" }), ConfigInvalida, "data sem fuso");
+  assert.throws(tenta({ fim: "2026-11-30T00:00-03:00" }), ConfigInvalida, "fim antes do início");
+  assert.throws(tenta({ nome: "" }), ConfigInvalida);
+  assert.throws(tenta({ extra: 1 }), ConfigInvalida, "campo sobrando");
+  assert.throws(() => montarCom(com({ migrar_sorteio: MIGRAR })), /sorteio_painel/);
+  assert.throws(tenta({}, { cloudflare: { ...BASE.cloudflare, tipo: "workers", nome_projeto: "fulana" } }), ConfigInvalida, "só pages");
+});

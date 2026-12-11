@@ -127,8 +127,8 @@ para e diz exatamente o que corrigir.
 ## 2.6 Sorteio (opcional)
 
 Há dois jeitos. Sites novos usam o **painel de sorteios** (2.6.1): o próprio cliente cria, agenda, pausa,
-encerra, baixa e apaga os sorteios, sem precisar publicar o site de novo. O jeito antigo (2.6.2) fica só para o
-sorteio de dezembro da vegrassi, até ele acabar. Os dois não podem estar ligados juntos.
+encerra, baixa e apaga os sorteios, sem precisar publicar o site de novo. O jeito antigo (2.6.3) não é mais usado por
+nenhum site (a vegrassi passou para o painel em dezembro de 2026, veja 2.6.2). Os dois não podem estar ligados juntos.
 
 ### 2.6.1 Painel de sorteios (padrão para sites novos)
 
@@ -163,8 +163,36 @@ No `config.json` do cliente:
     que os dados são apagados depois do resultado: lembre o cliente disso.
 - No site, o quadro do sorteio aparece sozinho: aberto (com o formulário), agendado ("as inscrições abrem em…"),
   pausado ou encerrado ("o resultado sai no meu Instagram"). Sem sorteio nenhum, o quadro some.
+- **Vários sorteios ao mesmo tempo** (hoje só a vegrassi): `"sorteios_simultaneos": 3` (de 1 a 3; sem o campo,
+  é 1). O painel aceita até esse número de sorteios com períodos que se cruzam, cada um com a própria planilha. No
+  site, cada sorteio aparece fechado (nome, prêmio e data) com uma setinha; a pessoa toca, abre o formulário
+  daquele sorteio e se inscreve. O mesmo pedido pode entrar em sorteios diferentes, mas só uma vez em cada um.
 
-### 2.6.2 Jeito antigo (só a vegrassi, até o fim de dezembro)
+### 2.6.2 Trocar um site do jeito antigo para o painel sem perder inscrições
+
+Usado na vegrassi (dezembro de 2026). No `config.json`, troque o bloco `"sorteio"` por `"sorteio_painel": true` e
+acrescente:
+
+```json
+"migrar_sorteio": {
+  "banco": "sorteio-vegrassi-dezembro",
+  "nome": "Sorteio dezembro",
+  "inicio": "2026-12-01T00:00-03:00",
+  "fim": "2026-12-31T23:59-03:00"
+}
+```
+
+- Na publicação, o workflow copia as inscrições do banco antigo para um sorteio novo no painel **duas vezes**:
+  antes de trocar o site e logo depois (pega quem se inscreveu nesses segundos). Cada cópia confere se todos os
+  pedidos do banco antigo estão no painel e, se faltar algum, a publicação para com erro.
+- A cópia nunca escreve nem apaga nada no banco antigo, e pode rodar quantas vezes for preciso: não duplica o
+  sorteio nem as inscrições. O log mostra só as contagens, nunca nomes ou telefones.
+- A senha antiga (`SORTEIO_SENHA`) continua abrindo o painel novo, em `/painel`. A página `/sorteio-admin` deixa de
+  existir.
+- Depois de conferir, o `"migrar_sorteio"` pode sair do `config.json` (ou ficar: não faz mal). O banco antigo
+  continua na Cloudflare até alguém apagar lá; só apague depois do resultado do sorteio.
+
+### 2.6.3 Jeito antigo (não usado mais)
 
 Formulário em que quem comprou pelo link do cliente se inscreve com **nome completo, número do pedido e
 WhatsApp**. Para ligar, acrescente no `config.json` do cliente:

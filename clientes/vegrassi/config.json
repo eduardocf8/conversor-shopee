@@ -14,17 +14,20 @@
     "faixa_fundo": "#4c260a",
     "faixa_texto": "#ffffff"
   },
-  "sorteio": {
-    "selo": "🎁 SORTEIO DEZEMBRO",
-    "titulo": "Comprou pelo meu link? Participe do sorteio!",
-    "texto": "Registre o número do pedido que você fez pelo meu link em dezembro. Cada pedido vale uma chance, e o resultado sai no meu Instagram.",
-    "base": "dezembro"
-  },
   "sub_id": "sitevegrassi",
   "cloudflare": {
     "conta": "pessoal",
     "tipo": "pages",
     "nome_projeto": "vegrassi",
     "account_id": "044405485bc84714357c3f8b671de32a"
+  },
+  "sorteio_painel": true,
+  "aparencia_painel": true,
+  "sorteios_simultaneos": 3,
+  "migrar_sorteio": {
+    "banco": "sorteio-vegrassi-dezembro",
+    "nome": "Sorteio dezembro",
+    "inicio": "2026-12-01T00:00-03:00",
+    "fim": "2026-12-31T23:59-03:00"
   }
 }

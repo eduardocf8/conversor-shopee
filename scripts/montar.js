@@ -85,6 +85,18 @@ const ESQUEMA = {
   }),
   // Opcional: sorteios controlados pela dona do site no painel (/painel), um banco por conta
   sorteio_painel: opcional(booleano),
+  // Opcional: quantos sorteios o painel deixa acontecer ao mesmo tempo (1 a 3; sem o campo, 1)
+  sorteios_simultaneos: opcional((v, campo) => {
+    if (!Number.isInteger(v) || v < 1 || v > 3) throw new ConfigInvalida(`"${campo}" precisa ser 1, 2 ou 3.`);
+  }),
+  // Opcional: copia as inscrições de um sorteio do modo antigo (banco próprio) para o painel,
+  // como um sorteio com nome e período. O banco antigo não é apagado.
+  migrar_sorteio: opcional({
+    banco: padrao(/^sorteio-[a-z0-9-]{1,50}$/, 'nome do banco antigo, ex: "sorteio-vegrassi-dezembro"'),
+    nome: texto(1, 40),
+    inicio: padrao(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?[-+]\d{2}:\d{2}$/, "data com fuso, ex: 2026-12-01T00:00-03:00"),
+    fim: padrao(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?[-+]\d{2}:\d{2}$/, "data com fuso, ex: 2026-12-31T23:59-03:00"),
+  }),
   // Opcional: a dona do site muda foto, textos, cores, fonte e alinhamento no painel (/painel)
   aparencia_painel: opcional(booleano),
   sub_id: padrao(/^[A-Za-z0-9]{1,100}$/, "só letras sem acento e números (exigência da Shopee)"),
@@ -137,6 +149,15 @@ function lerConfig(cliente, raiz = RAIZ) {
   }
   if (config.sorteio && config.sorteio_painel) {
     throw new ConfigInvalida(`Use "sorteio" (modo antigo) ou "sorteio_painel": true, não os dois.`);
+  }
+  if ((config.sorteios_simultaneos || config.migrar_sorteio) && !config.sorteio_painel) {
+    throw new ConfigInvalida(`"sorteios_simultaneos" e "migrar_sorteio" precisam de "sorteio_painel": true.`);
+  }
+  if (config.migrar_sorteio && config.cloudflare.tipo !== "pages") {
+    throw new ConfigInvalida(`"migrar_sorteio" só funciona em sites do tipo "pages".`);
+  }
+  if (config.migrar_sorteio && !(new Date(config.migrar_sorteio.fim) > new Date(config.migrar_sorteio.inicio))) {
+    throw new ConfigInvalida(`"migrar_sorteio.fim" precisa ser depois de "migrar_sorteio.inicio".`);
   }
   if (config.aparencia_painel && config.cloudflare.tipo !== "pages") {
     throw new ConfigInvalida(`"aparencia_painel" só funciona em sites do tipo "pages".`);
@@ -258,10 +279,14 @@ function gerarFuncoesSorteio() {
 
 // Funções do painel de sorteios; o SITE vai no código (separa os sorteios de cada site no banco da conta)
 function gerarFuncoesPainel(config) {
-  const cabecalho = `// Gerado por scripts/montar.js — não edite à mão.\nconst SITE = ${JSON.stringify(config.cloudflare.nome_projeto)};\n`;
+  const maximo = config.sorteios_simultaneos > 1 ? config.sorteios_simultaneos : null;
+  const cabecalho =
+    `// Gerado por scripts/montar.js — não edite à mão.\nconst SITE = ${JSON.stringify(config.cloudflare.nome_projeto)};\n` +
+    (maximo ? `const SORTEIOS_MAXIMO = ${maximo};\n` : "");
+  const extra = maximo ? "SITE, SORTEIOS_MAXIMO" : "SITE";
   return {
-    "sorteios.js": `${cabecalho}import { tratarSorteiosPublico } from "../../../../src/sorteios.js";\n\nexport const onRequest = ({ request, env }) => tratarSorteiosPublico(request, { ...env, SITE });\n`,
-    "sorteios-admin.js": `${cabecalho}import { tratarSorteiosAdmin } from "../../../../src/sorteios.js";\n\nexport const onRequest = ({ request, env }) => tratarSorteiosAdmin(request, { ...env, SITE });\n`,
+    "sorteios.js": `${cabecalho}import { tratarSorteiosPublico } from "../../../../src/sorteios.js";\n\nexport const onRequest = ({ request, env }) => tratarSorteiosPublico(request, { ...env, ${extra} });\n`,
+    "sorteios-admin.js": `${cabecalho}import { tratarSorteiosAdmin } from "../../../../src/sorteios.js";\n\nexport const onRequest = ({ request, env }) => tratarSorteiosAdmin(request, { ...env, ${extra} });\n`,
   };
 }
 
@@ -397,6 +422,17 @@ function montar(cliente, { raiz = RAIZ, saida = path.join(raiz, "dist"), publica
     // Painel do site (sorteios e aparência): um banco por conta Cloudflare, ligado como SORTEIOS_DB
     sorteios_banco: config.sorteio_painel || config.aparencia_painel ? "sorteios" : null,
   };
+  if (config.migrar_sorteio) {
+    // Lido por scripts/migrar-sorteio.js no workflow (antes e depois de publicar)
+    const m = config.migrar_sorteio;
+    dadosPublicacao.migracao = {
+      banco_antigo: m.banco,
+      site: config.cloudflare.nome_projeto,
+      nome: m.nome,
+      inicio: new Date(m.inicio).toISOString(),
+      fim: new Date(m.fim).toISOString(),
+    };
+  }
   fs.writeFileSync(path.join(destino, "publicar.json"), JSON.stringify(dadosPublicacao, null, 2) + "\n");
   return destino;
 }
